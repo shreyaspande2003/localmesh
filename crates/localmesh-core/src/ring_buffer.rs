@@ -129,6 +129,7 @@ fn truncate_in_place(text: &mut String, max_bytes: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ProtocolKind;
 
     #[test]
     fn evicts_oldest_at_capacity() {
