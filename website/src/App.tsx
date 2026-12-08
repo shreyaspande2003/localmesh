@@ -9,7 +9,10 @@ type RouteView =
   | { kind: "guide"; slug: string }
   | { kind: "compare" }
   | { kind: "compareDetail"; slug: string }
-  | { kind: "referral" };
+  | { kind: "referral" }
+  | { kind: "terms" }
+  | { kind: "privacy" }
+  | { kind: "refund" };
 
 function parsePath(pathname: string): RouteView {
   if (pathname === "/guides") return { kind: "guides" };
@@ -21,6 +24,9 @@ function parsePath(pathname: string): RouteView {
     return { kind: "compareDetail", slug: pathname.replace("/compare/", "") };
   }
   if (pathname === "/referral") return { kind: "referral" };
+  if (pathname === "/terms") return { kind: "terms" };
+  if (pathname === "/privacy") return { kind: "privacy" };
+  if (pathname === "/refund") return { kind: "refund" };
   return { kind: "home" };
 }
 
@@ -69,7 +75,7 @@ export const App: React.FC = () => {
 
         <a
           className="cta-sm"
-          href="https://github.com/shreyaspande2003/localmesh/releases/latest"
+          href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest"
           target="_blank"
           rel="noreferrer"
         >
@@ -93,7 +99,7 @@ export const App: React.FC = () => {
               <div className="hero-ctas">
                 <a
                   className="btn-cyan"
-                  href="https://github.com/shreyaspande2003/localmesh/releases/latest"
+                  href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest"
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -302,11 +308,48 @@ export const App: React.FC = () => {
         </main>
       )}
 
+      {view.kind === "terms" && (
+        <main className="subpage article">
+          <h1>Terms of Service &amp; Licensing</h1>
+          <p className="lead">Last updated: December 2026 · Contact: support@localmesh.dev</p>
+          <ul>
+            <li><strong>Perpetual License:</strong> A Pro Launch ($29) or Pro Standard ($39) license grants lifetime use of LocalMesh v1.x on up to 3 personal or work devices. Team Pack ($149) covers 5 transferable seats.</li>
+            <li><strong>Local Execution:</strong> LocalMesh runs locally on your machine. You are responsible for only proxying and testing services you own or are authorized to debug.</li>
+            <li><strong>Merchant of Record:</strong> Online orders and tax compliance are processed by Dodo Payments.</li>
+          </ul>
+        </main>
+      )}
+
+      {view.kind === "privacy" && (
+        <main className="subpage article">
+          <h1>Privacy Policy</h1>
+          <p className="lead">100% local-first · Zero payload or telemetry collection.</p>
+          <ul>
+            <li><strong>Zero Wire Telemetry:</strong> LocalMesh never uploads SQL queries, Redis keys, HTTP headers, Docker configurations, or repo contents to any external server.</li>
+            <li><strong>Offline License Caching:</strong> During one-time Pro activation, only your license key and a hashed machine identifier are sent to Dodo Payments; subsequent launches verify offline.</li>
+          </ul>
+        </main>
+      )}
+
+      {view.kind === "refund" && (
+        <main className="subpage article">
+          <h1>14-Day Money-Back Guarantee</h1>
+          <p className="lead">Try LocalMesh risk-free across macOS, Windows, and Linux.</p>
+          <p>
+            If LocalMesh Pro does not work cleanly with your local Docker Compose or localhost workflow, email{" "}
+            <code>support@localmesh.dev</code> with your Dodo Payments order ID within 14 days of purchase for a full refund—no hoops.
+          </p>
+        </main>
+      )}
+
       <footer className="footer">
-        <span>LOCALMESH.DEV · 100% OFFLINE RUST &amp; TAURI WIRE INSTRUMENT</span>
+        <span>LOCALMESH · 100% OFFLINE RUST &amp; TAURI WIRE INSTRUMENT</span>
         <div className="footer-links">
           <a href="/llms.txt">llms.txt</a>
           <a href="/sitemap.xml">sitemap.xml</a>
+          <button onClick={() => navigate("/terms")}>Terms</button>
+          <button onClick={() => navigate("/privacy")}>Privacy</button>
+          <button onClick={() => navigate("/refund")}>Refunds</button>
           <button onClick={() => navigate("/referral")}>Referral</button>
           <button onClick={() => navigate("/guides")}>Guides</button>
           <button onClick={() => navigate("/compare")}>Compare</button>
