@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { LicenseStatus } from "../components/LicenseModal";
 import type {
   ChaosConfig,
   EdgeSnapshot,
@@ -146,11 +147,16 @@ interface MeshState {
   selectedEdgeId: string | null;
   paused: boolean;
   nextEventId: number;
+  license: LicenseStatus;
   selectEdge: (edgeId: string | null) => void;
   togglePaused: () => void;
   setMode: (mode: "demo" | "live") => void;
   updateChaos: (edgeId: string, chaos: ChaosConfig) => Promise<void>;
   addRoute: (route: Omit<ProxyRouteConfig, "chaos">) => Promise<void>;
+  startLocalSandbox: () => Promise<void>;
+  loadLicense: () => Promise<void>;
+  activateLicense: (key: string) => Promise<void>;
+  deactivateLicense: () => Promise<void>;
   tick: () => Promise<void>;
 }
 
@@ -162,6 +168,14 @@ export const useMeshStore = create<MeshState>((set, get) => ({
   selectedEdgeId: "api->postgres",
   paused: false,
   nextEventId: 1,
+  license: {
+    tier: "free",
+    key_masked: null,
+    instance_id: null,
+    device_id: "browser-preview",
+    activated_at_ms: null,
+    offline_verified: true,
+  },
 
   selectEdge: (edgeId) => set({ selectedEdgeId: edgeId }),
   togglePaused: () => set((s) => ({ paused: !s.paused })),
@@ -172,6 +186,33 @@ export const useMeshStore = create<MeshState>((set, get) => ({
       edges: mode === "demo" ? DEMO_EDGES : [],
       events: [],
     }),
+
+  startLocalSandbox: async () => {
+    if (!isTauriRuntime()) return;
+    await tauriInvoke<string[]>("start_local_sandbox");
+    set({ mode: "live", selectedEdgeId: "local-web->sandbox-api" });
+    await get().tick();
+  },
+
+  loadLicense: async () => {
+    if (!isTauriRuntime()) return;
+    const status = await tauriInvoke<LicenseStatus>("get_license_status");
+    set({ license: status });
+  },
+
+  activateLicense: async (key) => {
+    if (!isTauriRuntime()) {
+      throw new Error("License activation runs inside the native LocalMesh desktop app.");
+    }
+    const status = await tauriInvoke<LicenseStatus>("activate_license", { licenseKey: key });
+    set({ license: status });
+  },
+
+  deactivateLicense: async () => {
+    if (!isTauriRuntime()) return;
+    const status = await tauriInvoke<LicenseStatus>("deactivate_license");
+    set({ license: status });
+  },
 
   updateChaos: async (edgeId, chaos) => {
     const { mode } = get();

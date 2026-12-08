@@ -9,4 +9,3 @@ localmesh-dissect = { path = "../localmesh-dissect" }
 rand.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tracing.workspace = true

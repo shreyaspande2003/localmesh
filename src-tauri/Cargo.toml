@@ -10,6 +10,7 @@ tauri-build = { version = "2", features = [] }
 localmesh-core = { path = "../crates/localmesh-core" }
 localmesh-docker = { path = "../crates/localmesh-docker" }
 localmesh-proxy = { path = "../crates/localmesh-proxy" }
+reqwest = { version = "0.12", features = ["json"] }
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }

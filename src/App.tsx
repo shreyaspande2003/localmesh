@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Cpu, GitBranch, Plus, Radio, ShieldCheck } from "lucide-react";
+import { Cpu, GitBranch, KeyRound, Play, Plus, Radio, ShieldCheck } from "lucide-react";
 import { TopologyCanvas } from "./canvas/TopologyCanvas";
 import { EdgeInspector } from "./components/EdgeInspector";
+import { LicenseModal } from "./components/LicenseModal";
 import { RouteModal } from "./components/RouteModal";
 import { useMeshStore } from "./stores/useMeshStore";
 
@@ -13,15 +14,25 @@ export const App: React.FC = () => {
     events,
     selectedEdgeId,
     paused,
+    license,
     selectEdge,
     togglePaused,
     setMode,
     updateChaos,
     addRoute,
+    startLocalSandbox,
+    loadLicense,
+    activateLicense,
+    deactivateLicense,
     tick,
   } = useMeshStore();
 
   const [showRouteModal, setShowRouteModal] = useState(false);
+  const [showLicenseModal, setShowLicenseModal] = useState(false);
+
+  useEffect(() => {
+    void loadLicense();
+  }, [loadLicense]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -35,7 +46,6 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-shell">
-      {/* Left 52px Vertical Telemetry Instrument Rail */}
       <aside className="telemetry-rail">
         <div className="rail-logo" title="LocalMesh Wire Instrument">
           LM
@@ -61,6 +71,13 @@ export const App: React.FC = () => {
         >
           <Plus size={17} />
         </button>
+        <button
+          className="rail-btn"
+          onClick={() => setShowLicenseModal(true)}
+          title="License & Pro Activation"
+        >
+          <KeyRound size={17} />
+        </button>
         <div className="rail-spacer" />
         <div className="rail-shield" title="100% Local Zero-Telemetry Proxy">
           <ShieldCheck size={16} />
@@ -81,6 +98,18 @@ export const App: React.FC = () => {
               <GitBranch size={12} /> {nodes.length} NODES · {edges.length} BUSES
             </span>
             <span className="metric-cell cyan">{totalRps.toFixed(1)} REQ/S</span>
+            <button
+              className={`tier-pill ${license.tier === "pro" ? "pro" : ""}`}
+              onClick={() => setShowLicenseModal(true)}
+            >
+              <KeyRound size={11} />
+              <span>{license.tier === "pro" ? "PRO" : "FREE"}</span>
+            </button>
+            {mode === "live" && nodes.length === 0 && (
+              <button className="btn-ghost" onClick={() => void startLocalSandbox()}>
+                <Play size={12} /> RUN LOCAL SANDBOX
+              </button>
+            )}
             <button className="attach-btn" onClick={() => setShowRouteModal(true)}>
               <Plus size={13} />
               <span>ATTACH STACK</span>
@@ -113,6 +142,14 @@ export const App: React.FC = () => {
 
       {showRouteModal && (
         <RouteModal onClose={() => setShowRouteModal(false)} onAddRoute={addRoute} />
+      )}
+      {showLicenseModal && (
+        <LicenseModal
+          license={license}
+          onClose={() => setShowLicenseModal(false)}
+          onActivate={activateLicense}
+          onDeactivate={deactivateLicense}
+        />
       )}
     </div>
   );

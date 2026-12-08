@@ -67,7 +67,12 @@ export const App: React.FC = () => {
           <button onClick={() => navigate("/compare")}>COMPARE</button>
         </div>
 
-        <a className="cta-sm" href="#pricing" onClick={() => navigate("/")}>
+        <a
+          className="cta-sm"
+          href="https://github.com/shreyaspande2003/localmesh/releases/latest"
+          target="_blank"
+          rel="noreferrer"
+        >
           <Download size={13} />
           <span>{os.label}</span>
         </a>
@@ -86,7 +91,12 @@ export const App: React.FC = () => {
               </p>
 
               <div className="hero-ctas">
-                <a className="btn-cyan" href="#pricing">
+                <a
+                  className="btn-cyan"
+                  href="https://github.com/shreyaspande2003/localmesh/releases/latest"
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   <Download size={15} />
                   <span>{os.label} ({os.ext})</span>
                 </a>
