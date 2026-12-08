@@ -1,0 +1,29 @@
+# LocalMesh
+
+> Zero-SDK live service-topology map, binary wire-protocol inspector, and 1-click chaos debugger for Docker Compose and localhost across macOS, Windows, and Linux.
+
+## Product Summary
+- **Website:** https://localmesh.dev
+- **Architecture:** Rust (Tokio async proxy + zero-copy wire dissectors) + Tauri v2 desktop app (custom 60 FPS Canvas/WebGL topology renderer).
+- **Key Wedge:** Requires zero OpenTelemetry SDKs, zero code edits, and zero kernel eBPF modules (runs reliably on macOS Docker Desktop, OrbStack, Colima, Windows WSL2, and native Linux).
+- **V1 Protocols:** HTTP/1.1, WebSockets, PostgreSQL (pgwire v3), Redis (RESP2/RESP3).
+- **V1.5 Roadmap (included for Launch Pro):** HTTP/2 & gRPC/Protobuf reflection decoding.
+- **Privacy:** 100% local-first. Payloads, SQL queries, and telemetry never leave the developer's machine.
+
+## Pricing
+- **Free ($0):** Live 60 FPS Service Map (up to 3 nodes), HTTP/1.1 inspection, 1 active Chaos rule, built-in Demo Stack.
+- **Pro Launch ($29 one-time, 3 devices):** Unlimited nodes, PostgreSQL & Redis dissectors, full Chaos suite, Compose Auto-Override, V1.5 gRPC/Protobuf included.
+- **Pro Standard ($39 one-time, 3 devices):** Lifetime v1.x updates across macOS, Windows, and Linux.
+- **Team Pack ($149 one-time):** 5 transferable Pro seats + corporate expense invoice.
+
+## High-Intent Guides
+- /guides/visualize-docker-compose-network-traffic
+- /guides/toxiproxy-gui-alternative
+- /guides/cilium-hubble-without-kubernetes
+- /guides/inspect-postgres-queries-docker
+- /guides/simulate-redis-latency-locally
+
+## Comparisons
+- /compare/localmesh-vs-toxiproxy
+- /compare/localmesh-vs-aspire-dashboard
+- /compare/localmesh-vs-proxyman

@@ -1,0 +1,7 @@
+[package]
+name = "localmesh-dissect"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+localmesh-core = { path = "../localmesh-core" }

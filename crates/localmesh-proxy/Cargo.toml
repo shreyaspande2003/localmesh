@@ -1,0 +1,12 @@
+[package]
+name = "localmesh-proxy"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+localmesh-core = { path = "../localmesh-core" }
+localmesh-dissect = { path = "../localmesh-dissect" }
+rand.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true

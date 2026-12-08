@@ -1,0 +1,319 @@
+import { create } from "zustand";
+import type {
+  ChaosConfig,
+  EdgeSnapshot,
+  NodeSnapshot,
+  ProtocolKind,
+  ProxyRouteConfig,
+  TopologySnapshot,
+  WireEvent,
+} from "../types/mesh";
+
+const DEFAULT_CHAOS: ChaosConfig = {
+  enabled: false,
+  latency_ms: 0,
+  jitter_ms: 0,
+  drop_rate_pct: 0,
+  bandwidth_kbps: null,
+  sever_connection: false,
+};
+
+const DEMO_NODES: NodeSnapshot[] = [
+  { id: "frontend", label: "Frontend :3000", protocol: "http1", addr: "127.0.0.1:3000" },
+  { id: "api", label: "API Service :8080", protocol: "http1", addr: "127.0.0.1:8080" },
+  { id: "auth", label: "Auth :8081", protocol: "http1", addr: "127.0.0.1:8081" },
+  { id: "postgres", label: "Postgres :5432", protocol: "postgres", addr: "127.0.0.1:5432" },
+  { id: "redis", label: "Redis :6379", protocol: "redis", addr: "127.0.0.1:6379" },
+];
+
+const DEMO_EDGES: EdgeSnapshot[] = [
+  {
+    id: "frontend->api",
+    source_id: "frontend",
+    target_id: "api",
+    protocol: "http1",
+    rps: 18.4,
+    p50_ms: 14,
+    p95_ms: 34,
+    error_rate_pct: 0,
+    chaos: { ...DEFAULT_CHAOS },
+  },
+  {
+    id: "api->auth",
+    source_id: "api",
+    target_id: "auth",
+    protocol: "http1",
+    rps: 9.2,
+    p50_ms: 8,
+    p95_ms: 21,
+    error_rate_pct: 0,
+    chaos: { ...DEFAULT_CHAOS },
+  },
+  {
+    id: "api->postgres",
+    source_id: "api",
+    target_id: "postgres",
+    protocol: "postgres",
+    rps: 24.6,
+    p50_ms: 4.2,
+    p95_ms: 19.5,
+    error_rate_pct: 0,
+    chaos: { ...DEFAULT_CHAOS },
+  },
+  {
+    id: "api->redis",
+    source_id: "api",
+    target_id: "redis",
+    protocol: "redis",
+    rps: 41.0,
+    p50_ms: 1.1,
+    p95_ms: 3.8,
+    error_rate_pct: 0,
+    chaos: { ...DEFAULT_CHAOS },
+  },
+];
+
+const DEMO_SAMPLES: Record<
+  string,
+  Array<{ summary: string; req: string; resp: string; baseUs: number }>
+> = {
+  "frontend->api": [
+    {
+      summary: "GET /api/v1/orders?limit=20",
+      req: "GET /api/v1/orders?limit=20 HTTP/1.1\nHost: api:8080\nAccept: application/json",
+      resp: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n{"orders": 20, "cached": true}',
+      baseUs: 16_400,
+    },
+    {
+      summary: "POST /api/v1/checkout",
+      req: 'POST /api/v1/checkout HTTP/1.1\nHost: api:8080\n\n{"cart_id":"c_91a","total":4900}',
+      resp: 'HTTP/1.1 201 Created\n\n{"status":"paid"}',
+      baseUs: 29_200,
+    },
+  ],
+  "api->auth": [
+    {
+      summary: "POST /verify-jwt",
+      req: "POST /verify-jwt HTTP/1.1\nAuthorization: Bearer eyJhbG...",
+      resp: 'HTTP/1.1 200 OK\n\n{"sub":"usr_42","role":"admin"}',
+      baseUs: 9_100,
+    },
+  ],
+  "api->postgres": [
+    {
+      summary: "SELECT id, email, plan FROM users WHERE id = $1",
+      req: "Parse/Bind/Execute:\nSELECT id, email, plan FROM users WHERE id = $1 -- [$1 = 42]",
+      resp: "DataRow (1 row) -> CommandComplete SELECT 1",
+      baseUs: 4_800,
+    },
+    {
+      summary: "SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 25",
+      req: "SimpleQuery ('Q'):\nSELECT * FROM orders WHERE user_id = 42 ORDER BY created_at DESC LIMIT 25;",
+      resp: "DataRow (18 rows) -> CommandComplete SELECT 18",
+      baseUs: 14_200,
+    },
+  ],
+  "api->redis": [
+    {
+      summary: "GET session:usr_42",
+      req: "*2\r\n$3\r\nGET\r\n$14\r\nsession:usr_42\r\n",
+      resp: '$42\r\n{"uid":42,"tier":"pro"}\r\n',
+      baseUs: 1_200,
+    },
+    {
+      summary: "SETEX rate:127.0.0.1 60 14",
+      req: "*4\r\n$5\r\nSETEX\r\n$14\r\nrate:127.0.0.1\r\n$2\r\n60\r\n$2\r\n14\r\n",
+      resp: "+OK\r\n",
+      baseUs: 950,
+    },
+  ],
+};
+
+function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<T>(cmd, args);
+}
+
+interface MeshState {
+  mode: "demo" | "live";
+  nodes: NodeSnapshot[];
+  edges: EdgeSnapshot[];
+  events: WireEvent[];
+  selectedEdgeId: string | null;
+  paused: boolean;
+  nextEventId: number;
+  selectEdge: (edgeId: string | null) => void;
+  togglePaused: () => void;
+  setMode: (mode: "demo" | "live") => void;
+  updateChaos: (edgeId: string, chaos: ChaosConfig) => Promise<void>;
+  addRoute: (route: Omit<ProxyRouteConfig, "chaos">) => Promise<void>;
+  tick: () => Promise<void>;
+}
+
+export const useMeshStore = create<MeshState>((set, get) => ({
+  mode: isTauriRuntime() ? "live" : "demo",
+  nodes: DEMO_NODES,
+  edges: DEMO_EDGES,
+  events: [],
+  selectedEdgeId: "api->postgres",
+  paused: false,
+  nextEventId: 1,
+
+  selectEdge: (edgeId) => set({ selectedEdgeId: edgeId }),
+  togglePaused: () => set((s) => ({ paused: !s.paused })),
+  setMode: (mode) =>
+    set({
+      mode,
+      nodes: mode === "demo" ? DEMO_NODES : [],
+      edges: mode === "demo" ? DEMO_EDGES : [],
+      events: [],
+    }),
+
+  updateChaos: async (edgeId, chaos) => {
+    const { mode } = get();
+    set((s) => ({
+      edges: s.edges.map((e) => (e.id === edgeId ? { ...e, chaos } : e)),
+    }));
+    if (mode === "live" && isTauriRuntime()) {
+      await tauriInvoke("update_chaos", { routeId: edgeId, chaos });
+    }
+  },
+
+  addRoute: async (route) => {
+    const fullRoute: ProxyRouteConfig = { ...route, chaos: { ...DEFAULT_CHAOS } };
+    if (get().mode === "live" && isTauriRuntime()) {
+      await tauriInvoke("add_route", { route: fullRoute });
+      await get().tick();
+      return;
+    }
+
+    set((s) => {
+      const hasSrc = s.nodes.some((n) => n.id === route.source_label);
+      const hasDst = s.nodes.some((n) => n.id === route.target_label);
+      const nextNodes = [...s.nodes];
+      if (!hasSrc) {
+        nextNodes.push({
+          id: route.source_label,
+          label: route.source_label,
+          protocol: route.protocol,
+          addr: route.listen_addr,
+        });
+      }
+      if (!hasDst) {
+        nextNodes.push({
+          id: route.target_label,
+          label: route.target_label,
+          protocol: route.protocol,
+          addr: route.upstream_addr,
+        });
+      }
+      const nextEdge: EdgeSnapshot = {
+        id: route.id,
+        source_id: route.source_label,
+        target_id: route.target_label,
+        protocol: route.protocol,
+        rps: 6.5,
+        p50_ms: 8,
+        p95_ms: 18,
+        error_rate_pct: 0,
+        chaos: { ...DEFAULT_CHAOS },
+      };
+      return {
+        nodes: nextNodes,
+        edges: [...s.edges.filter((e) => e.id !== route.id), nextEdge],
+        selectedEdgeId: route.id,
+      };
+    });
+  },
+
+  tick: async () => {
+    const { mode, paused, edges, nextEventId } = get();
+    if (mode === "live" && isTauriRuntime()) {
+      const snap = await tauriInvoke<TopologySnapshot>("get_snapshot");
+      set({
+        nodes: snap.nodes,
+        edges: snap.edges,
+        events: paused ? get().events : snap.recent_events,
+      });
+      return;
+    }
+
+    // Demo stack simulator tick (~3-4 synthetic events/sec reflecting live chaos sliders)
+    const edge = edges[Math.floor(Math.random() * edges.length)];
+    if (!edge) return;
+
+    const samples = DEMO_SAMPLES[edge.id] ?? [
+      {
+        summary: `${edge.protocol.toUpperCase()} request`,
+        req: "PING",
+        resp: "PONG",
+        baseUs: 6_000,
+      },
+    ];
+    const sample = samples[Math.floor(Math.random() * samples.length)];
+
+    const chaos = edge.chaos;
+    const isSevered = chaos.enabled && chaos.sever_connection;
+    const dropped =
+      isSevered ||
+      (chaos.enabled && chaos.drop_rate_pct > 0 && Math.random() * 100 < chaos.drop_rate_pct);
+
+    const addedDelayUs =
+      chaos.enabled && !isSevered
+        ? (chaos.latency_ms + Math.floor(Math.random() * (chaos.jitter_ms + 1))) * 1000
+        : 0;
+
+    const duration_us = isSevered ? 400 : sample.baseUs + addedDelayUs;
+    const status: WireEvent["status"] = dropped
+      ? {
+          kind: "error",
+          detail: isSevered ? "TCP RST (Severed by Chaos)" : "Injected Fault / 503",
+        }
+      : duration_us > 100_000
+        ? { kind: "slow_warn" }
+        : { kind: "ok" };
+
+    const newEvent: WireEvent = {
+      id: nextEventId,
+      edge_id: edge.id,
+      protocol: edge.protocol as ProtocolKind,
+      timestamp_ms: Date.now(),
+      duration_us,
+      summary: dropped ? `[CHAOS] ${sample.summary}` : sample.summary,
+      status,
+      bytes_in: sample.req.length,
+      bytes_out: dropped ? 0 : sample.resp.length,
+      request_preview: sample.req,
+      response_preview: dropped ? "<connection reset / dropped by LocalMesh>" : sample.resp,
+    };
+
+    set((s) => {
+      const nextEvents = paused ? s.events : [newEvent, ...s.events].slice(0, 250);
+      const updatedEdges = s.edges.map((e) => {
+        if (e.id !== edge.id) return e;
+        const addedMs = e.chaos.enabled ? e.chaos.latency_ms + e.chaos.jitter_ms * 0.5 : 0;
+        const baseP95 = e.protocol === "redis" ? 4 : e.protocol === "postgres" ? 19 : 32;
+        return {
+          ...e,
+          p50_ms: e.chaos.sever_connection && e.chaos.enabled ? 0 : baseP95 * 0.45 + addedMs,
+          p95_ms: e.chaos.sever_connection && e.chaos.enabled ? 0 : baseP95 + addedMs,
+          error_rate_pct:
+            e.chaos.enabled && e.chaos.sever_connection
+              ? 100
+              : e.chaos.enabled
+                ? e.chaos.drop_rate_pct
+                : 0,
+        };
+      });
+      return {
+        events: nextEvents,
+        edges: updatedEdges,
+        nextEventId: s.nextEventId + 1,
+      };
+    });
+  },
+}));
