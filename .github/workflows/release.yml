@@ -49,7 +49,7 @@ jobs:
       - name: Build Tauri app & upload release artifacts
         uses: tauri-apps/tauri-action@v0
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         with:
           owner: shreyaspande2003
           repo: localmesh-releases
