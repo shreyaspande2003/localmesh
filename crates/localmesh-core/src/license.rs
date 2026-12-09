@@ -163,7 +163,9 @@ mod tests {
         let store = LicenseStore::new(tmp.clone(), "dev-machine-01".into());
         assert_eq!(store.load_status().tier, LicenseTier::Free);
 
-        let saved = store.save_pro("LM-PRO-1234-ABCD-9999", "inst_abc", 1_700_000_000).unwrap();
+        let saved = store
+            .save_pro("LM-PRO-1234-ABCD-9999", "inst_abc", 1_700_000_000)
+            .unwrap();
         assert_eq!(saved.tier, LicenseTier::Pro);
         assert_eq!(saved.key_masked.as_deref(), Some("LM-P-****-9999"));
 

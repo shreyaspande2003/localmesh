@@ -38,7 +38,12 @@ impl PgWireDissector {
         }
     }
 
-    pub fn push_client_bytes(&mut self, chunk: &[u8], now_us: u64, now_unix_ms: u64) -> Vec<WireEvent> {
+    pub fn push_client_bytes(
+        &mut self,
+        chunk: &[u8],
+        now_us: u64,
+        now_unix_ms: u64,
+    ) -> Vec<WireEvent> {
         let mut events = Vec::new();
         self.client_buf.extend_from_slice(chunk);
 
@@ -63,7 +68,7 @@ impl PgWireDissector {
                     self.client_buf.drain(..8);
                     continue;
                 }
-                if len < 8 || len > 1024 * 1024 {
+                if !(8..=1024 * 1024).contains(&len) {
                     self.startup_done = true;
                     break;
                 }
@@ -99,7 +104,7 @@ impl PgWireDissector {
                 self.client_buf[3],
                 self.client_buf[4],
             ]) as usize;
-            if body_len < 4 || body_len > 16 * 1024 * 1024 {
+            if !(4..=16 * 1024 * 1024).contains(&body_len) {
                 self.client_buf.clear();
                 break;
             }
@@ -153,13 +158,20 @@ impl PgWireDissector {
         events
     }
 
-    pub fn push_server_bytes(&mut self, chunk: &[u8], now_us: u64, now_unix_ms: u64) -> Vec<WireEvent> {
+    pub fn push_server_bytes(
+        &mut self,
+        chunk: &[u8],
+        now_us: u64,
+        now_unix_ms: u64,
+    ) -> Vec<WireEvent> {
         let mut events = Vec::new();
         self.server_buf.extend_from_slice(chunk);
 
         loop {
             // Handle single-byte SSL response ('N' or 'S') before normal framing
-            if self.server_buf.len() == 1 && (self.server_buf[0] == b'N' || self.server_buf[0] == b'S') {
+            if self.server_buf.len() == 1
+                && (self.server_buf[0] == b'N' || self.server_buf[0] == b'S')
+            {
                 self.server_buf.drain(..1);
                 break;
             }
@@ -173,7 +185,7 @@ impl PgWireDissector {
                 self.server_buf[3],
                 self.server_buf[4],
             ]) as usize;
-            if body_len < 4 || body_len > 16 * 1024 * 1024 {
+            if !(4..=16 * 1024 * 1024).contains(&body_len) {
                 self.server_buf.clear();
                 break;
             }
@@ -346,7 +358,10 @@ mod tests {
         d.push_client_bytes(&bind, 110, 1000);
         d.push_client_bytes(&exec, 120, 1000);
 
-        let err = frame(b'E', b"SERROR\0C42P01\0Mrelation \"missing_tbl\" does not exist\0\0");
+        let err = frame(
+            b'E',
+            b"SERROR\0C42P01\0Mrelation \"missing_tbl\" does not exist\0\0",
+        );
         let resp_evs = d.push_server_bytes(&err, 2_120, 1002);
         assert_eq!(resp_evs.len(), 1);
         assert!(matches!(resp_evs[0].status, EventStatus::Error(_)));

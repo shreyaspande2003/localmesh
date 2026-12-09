@@ -32,7 +32,8 @@ impl RespDissector {
     pub fn push_client_bytes(&mut self, chunk: &[u8], now_us: u64) -> Vec<WireEvent> {
         self.client_buf.extend_from_slice(chunk);
         while let Some((consumed, formatted)) = parse_resp_value(&self.client_buf) {
-            let raw = String::from_utf8_lossy(&self.client_buf[..consumed.min(16 * 1024)]).into_owned();
+            let raw =
+                String::from_utf8_lossy(&self.client_buf[..consumed.min(16 * 1024)]).into_owned();
             self.client_buf.drain(..consumed);
             self.pending.push_back(PendingCommand {
                 started_us: now_us,
@@ -44,7 +45,12 @@ impl RespDissector {
         Vec::new()
     }
 
-    pub fn push_server_bytes(&mut self, chunk: &[u8], now_us: u64, now_unix_ms: u64) -> Vec<WireEvent> {
+    pub fn push_server_bytes(
+        &mut self,
+        chunk: &[u8],
+        now_us: u64,
+        now_unix_ms: u64,
+    ) -> Vec<WireEvent> {
         let mut events = Vec::new();
         self.server_buf.extend_from_slice(chunk);
 
@@ -142,7 +148,8 @@ mod tests {
     #[test]
     fn handles_pipelined_resp_commands_in_fifo_order() {
         let mut d = RespDissector::new("api->redis".into());
-        let cmds = b"*2\r\n$3\r\nGET\r\n$7\r\nuser:42\r\n*3\r\n$3\r\nSET\r\n$4\r\nflag\r\n$2\r\nok\r\n";
+        let cmds =
+            b"*2\r\n$3\r\nGET\r\n$7\r\nuser:42\r\n*3\r\n$3\r\nSET\r\n$4\r\nflag\r\n$2\r\nok\r\n";
         d.push_client_bytes(&cmds[..12], 100);
         d.push_client_bytes(&cmds[12..], 100);
 

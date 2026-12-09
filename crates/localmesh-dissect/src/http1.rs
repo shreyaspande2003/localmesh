@@ -45,7 +45,12 @@ impl Http1Dissector {
         Vec::new()
     }
 
-    pub fn push_server_bytes(&mut self, chunk: &[u8], now_us: u64, now_unix_ms: u64) -> Vec<WireEvent> {
+    pub fn push_server_bytes(
+        &mut self,
+        chunk: &[u8],
+        now_us: u64,
+        now_unix_ms: u64,
+    ) -> Vec<WireEvent> {
         let mut events = Vec::new();
         self.server_buf.extend_from_slice(chunk);
 

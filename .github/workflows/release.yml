@@ -9,7 +9,32 @@ permissions:
   contents: write
 
 jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    outputs:
+      is_draft: ${{ steps.ensure-release.outputs.is_draft }}
+    steps:
+      - name: Create a draft release when missing
+        id: ensure-release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          RELEASE_REPO: shreyaspande2003/localmesh-releases
+        run: |
+          if ! gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --repo "$RELEASE_REPO" \
+              --target main \
+              --title "LocalMesh $TAG" \
+              --notes "Zero-SDK Wire-Level Service Map & Chaos Instrument for macOS, Windows, and Linux." \
+              --draft
+          fi
+
+          IS_DRAFT=$(gh release view "$TAG" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft)
+          echo "is_draft=$IS_DRAFT" >> "$GITHUB_OUTPUT"
+
   publish-tauri:
+    needs: prepare-release
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +81,18 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: "LocalMesh ${{ github.ref_name }}"
           releaseBody: "Zero-SDK Wire-Level Service Map & Chaos Instrument for macOS, Windows, and Linux."
-          releaseDraft: false
+          releaseDraft: ${{ needs.prepare-release.outputs.is_draft == 'true' }}
           prerelease: false
           args: ${{ matrix.args }}
+
+  publish-release:
+    needs: [prepare-release, publish-tauri]
+    if: ${{ needs.prepare-release.outputs.is_draft == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish release after every platform succeeds
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          RELEASE_REPO: shreyaspande2003/localmesh-releases
+        run: gh release edit "$TAG" --repo "$RELEASE_REPO" --draft=false

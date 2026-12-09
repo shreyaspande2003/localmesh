@@ -47,7 +47,10 @@ impl ProxyManager {
     }
 
     /// Start a new TCP proxy route. Use `:0` in `listen_addr` for ephemeral test ports.
-    pub async fn start_route(&mut self, mut config: ProxyRouteConfig) -> Result<SocketAddr, ProxyError> {
+    pub async fn start_route(
+        &mut self,
+        mut config: ProxyRouteConfig,
+    ) -> Result<SocketAddr, ProxyError> {
         if self.routes.contains_key(&config.id) {
             return Err(ProxyError::DuplicateRoute(config.id));
         }
@@ -58,10 +61,12 @@ impl ProxyManager {
                 addr: config.listen_addr.clone(),
                 source,
             })?;
-        let bound_addr = listener.local_addr().map_err(|source| ProxyError::BindFailed {
-            addr: config.listen_addr.clone(),
-            source,
-        })?;
+        let bound_addr = listener
+            .local_addr()
+            .map_err(|source| ProxyError::BindFailed {
+                addr: config.listen_addr.clone(),
+                source,
+            })?;
         config.listen_addr = bound_addr.to_string();
 
         let chaos = Arc::new(RwLock::new(config.chaos.clone()));
@@ -100,7 +105,11 @@ impl ProxyManager {
         Ok(bound_addr)
     }
 
-    pub async fn update_chaos(&mut self, route_id: &str, new_chaos: ChaosConfig) -> Result<(), ProxyError> {
+    pub async fn update_chaos(
+        &mut self,
+        route_id: &str,
+        new_chaos: ChaosConfig,
+    ) -> Result<(), ProxyError> {
         let route = self
             .routes
             .get_mut(route_id)
@@ -229,7 +238,8 @@ async fn handle_connection(
 
     if let Ok(mutex) = Arc::try_unwrap(dissector) {
         if let Ok(d) = mutex.into_inner() {
-            if let Some(ev) = d.finalize_summary(started.elapsed().as_micros() as u64, now_unix_ms())
+            if let Some(ev) =
+                d.finalize_summary(started.elapsed().as_micros() as u64, now_unix_ms())
             {
                 let _ = tx.try_send(ev);
             }

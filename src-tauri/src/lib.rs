@@ -270,7 +270,9 @@ async fn start_local_sandbox(state: State<'_, AppState>) -> Result<Vec<String>, 
         tokio::spawn(async move {
             for _ in 0..40 {
                 if let Ok(mut s) = TcpStream::connect(http_proxy).await {
-                    let _ = s.write_all(b"GET /api/orders HTTP/1.1\r\nHost: localhost\r\n\r\n").await;
+                    let _ = s
+                        .write_all(b"GET /api/orders HTTP/1.1\r\nHost: localhost\r\n\r\n")
+                        .await;
                     let mut tmp = [0u8; 256];
                     let _ = s.read(&mut tmp).await;
                 }

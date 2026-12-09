@@ -44,10 +44,16 @@ async fn forwards_traffic_and_injects_chaos_latency_and_sever() {
 
     // 3. Verify normal forwarding and live HTTP/1.1 dissection
     let mut client = TcpStream::connect(proxy_addr).await.unwrap();
-    client.write_all(b"GET /health HTTP/1.1\r\n\r\n").await.unwrap();
+    client
+        .write_all(b"GET /health HTTP/1.1\r\n\r\n")
+        .await
+        .unwrap();
     let mut resp = [0u8; 64];
     let n = client.read(&mut resp).await.unwrap();
-    assert_eq!(&resp[..n], b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+    assert_eq!(
+        &resp[..n],
+        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+    );
     drop(client);
 
     let ev = rx.recv().await.expect("expected wire telemetry event");
