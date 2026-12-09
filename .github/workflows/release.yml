@@ -49,11 +49,13 @@ jobs:
       - name: Build Tauri app & upload release artifacts
         uses: tauri-apps/tauri-action@v0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         with:
+          owner: shreyaspande2003
+          repo: localmesh-releases
           tagName: ${{ github.ref_name }}
           releaseName: "LocalMesh ${{ github.ref_name }}"
           releaseBody: "Zero-SDK Wire-Level Service Map & Chaos Instrument for macOS, Windows, and Linux."
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
