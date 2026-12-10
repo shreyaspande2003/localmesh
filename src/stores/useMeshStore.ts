@@ -139,6 +139,17 @@ async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Prom
   return invoke<T>(cmd, args);
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function chaosIsActive(chaos: ChaosConfig): boolean {
+  return chaos.enabled && (
+    chaos.sever_connection || chaos.latency_ms > 0 || chaos.jitter_ms > 0 ||
+    chaos.drop_rate_pct > 0 || (chaos.bandwidth_kbps ?? 0) > 0
+  );
+}
+
 export interface RuntimeEndpoint {
   runtime: string;
   uri: string;
@@ -162,11 +173,15 @@ interface MeshState {
   license: LicenseStatus;
   runtimes: RuntimeEndpoint[];
   sandboxBusy: boolean;
+  snapshotInFlight: boolean;
+  errorMessage: string | null;
+  clearError: () => void;
   selectEdge: (edgeId: string | null) => void;
   togglePaused: () => void;
   setMode: (mode: "demo" | "live") => void;
   updateChaos: (edgeId: string, chaos: ChaosConfig) => Promise<void>;
   addRoute: (route: Omit<ProxyRouteConfig, "chaos">) => Promise<void>;
+  removeRoute: (routeId: string) => Promise<void>;
   startLocalSandbox: () => Promise<void>;
   loadRuntimes: () => Promise<void>;
   inspectComposeYaml: (yaml: string) => Promise<DiscoveredComposeService[]>;
@@ -188,6 +203,8 @@ export const useMeshStore = create<MeshState>((set, get) => ({
   nextEventId: 1,
   runtimes: [],
   sandboxBusy: false,
+  snapshotInFlight: false,
+  errorMessage: null,
   license: {
     tier: "free",
     key_masked: null,
@@ -197,9 +214,11 @@ export const useMeshStore = create<MeshState>((set, get) => ({
     offline_verified: true,
   },
 
+  clearError: () => set({ errorMessage: null }),
   selectEdge: (edgeId) => set({ selectedEdgeId: edgeId }),
   togglePaused: () => set((s) => ({ paused: !s.paused })),
   setMode: (mode) => {
+    const stoppingLiveRoutes = mode === "demo" && get().mode === "live" && isTauriRuntime();
     set({
       mode,
       nodes: mode === "demo" ? DEMO_NODES : [],
@@ -207,6 +226,16 @@ export const useMeshStore = create<MeshState>((set, get) => ({
       events: [],
       selectedEdgeId: mode === "demo" ? "api->postgres" : null,
     });
+    if (stoppingLiveRoutes) {
+      void (async () => {
+        try {
+          const routes = await tauriInvoke<ProxyRouteConfig[]>("list_routes");
+          await Promise.all(routes.map((route) => tauriInvoke("remove_route", { routeId: route.id })));
+        } catch (error) {
+          set({ errorMessage: `Could not stop all live routes: ${errorText(error)}` });
+        }
+      })();
+    }
     if (mode === "live") {
       void get().loadRuntimes();
       void get().tick();
@@ -228,6 +257,8 @@ export const useMeshStore = create<MeshState>((set, get) => ({
           selectedEdgeId: "api->postgres",
         });
       }
+    } catch (error) {
+      set({ errorMessage: `Could not start the local sandbox: ${errorText(error)}` });
     } finally {
       set({ sandboxBusy: false });
     }
@@ -243,8 +274,12 @@ export const useMeshStore = create<MeshState>((set, get) => ({
       });
       return;
     }
-    const list = await tauriInvoke<RuntimeEndpoint[]>("list_runtime_endpoints");
-    set({ runtimes: list });
+    try {
+      const list = await tauriInvoke<RuntimeEndpoint[]>("list_runtime_endpoints");
+      set({ runtimes: list });
+    } catch (error) {
+      set({ errorMessage: `Runtime discovery failed: ${errorText(error)}` });
+    }
   },
 
   inspectComposeYaml: async (yaml) => {
@@ -285,8 +320,12 @@ export const useMeshStore = create<MeshState>((set, get) => ({
 
   loadLicense: async () => {
     if (!isTauriRuntime()) return;
-    const status = await tauriInvoke<LicenseStatus>("get_license_status");
-    set({ license: status });
+    try {
+      const status = await tauriInvoke<LicenseStatus>("get_license_status");
+      set({ license: status });
+    } catch (error) {
+      set({ errorMessage: `Could not load the license status: ${errorText(error)}` });
+    }
   },
 
   activateLicense: async (key) => {
@@ -299,26 +338,75 @@ export const useMeshStore = create<MeshState>((set, get) => ({
 
   deactivateLicense: async () => {
     if (!isTauriRuntime()) return;
-    const status = await tauriInvoke<LicenseStatus>("deactivate_license");
-    set({ license: status });
+    try {
+      const status = await tauriInvoke<LicenseStatus>("deactivate_license");
+      set({ license: status });
+    } catch (error) {
+      set({ errorMessage: `Could not deactivate the license: ${errorText(error)}` });
+      throw error;
+    }
   },
 
   updateChaos: async (edgeId, chaos) => {
-    const { mode } = get();
+    const { mode, license, edges } = get();
+    if (license.tier !== "pro" && chaosIsActive(chaos) && edges.some(
+      (edge) => edge.id !== edgeId && chaosIsActive(edge.chaos),
+    )) {
+      set({ errorMessage: "The Free plan supports one active chaos rule. Disable the other rule or activate LocalMesh Pro." });
+      return;
+    }
+    const previousChaos = get().edges.find((e) => e.id === edgeId)?.chaos;
     set((s) => ({
       edges: s.edges.map((e) => (e.id === edgeId ? { ...e, chaos } : e)),
     }));
     if (mode === "live" && isTauriRuntime()) {
-      await tauriInvoke("update_chaos", { routeId: edgeId, chaos });
+      try {
+        await tauriInvoke("update_chaos", { routeId: edgeId, chaos });
+      } catch (error) {
+        if (previousChaos) {
+          set((s) => ({
+            edges: s.edges.map((e) =>
+              e.id === edgeId ? { ...e, chaos: previousChaos } : e,
+            ),
+            errorMessage: `Could not update the fault rule: ${errorText(error)}`,
+          }));
+        } else {
+          set({ errorMessage: `Could not update the fault rule: ${errorText(error)}` });
+        }
+      }
     }
   },
 
   addRoute: async (route) => {
     const fullRoute: ProxyRouteConfig = { ...route, chaos: { ...DEFAULT_CHAOS } };
-    if (get().mode === "live" && isTauriRuntime()) {
-      await tauriInvoke("add_route", { route: fullRoute });
-      await get().tick();
-      return;
+    if (isTauriRuntime()) {
+      const wasLive = get().mode === "live";
+      if (!wasLive) {
+        set({
+          mode: "live",
+          nodes: [],
+          edges: [],
+          events: [],
+          selectedEdgeId: null,
+        });
+      }
+      try {
+        await tauriInvoke("add_route", { route: fullRoute });
+        set({ selectedEdgeId: route.id });
+        await get().tick();
+        return;
+      } catch (error) {
+        if (!wasLive) {
+          set({
+            mode: "demo",
+            nodes: DEMO_NODES,
+            edges: DEMO_EDGES,
+            events: [],
+            selectedEdgeId: "api->postgres",
+          });
+        }
+        throw error;
+      }
     }
 
     set((s) => {
@@ -360,15 +448,51 @@ export const useMeshStore = create<MeshState>((set, get) => ({
     });
   },
 
+  removeRoute: async (routeId) => {
+    if (!isTauriRuntime()) {
+      set((s) => ({
+        edges: s.edges.filter((edge) => edge.id !== routeId),
+        events: s.events.filter((event) => event.edge_id !== routeId),
+        selectedEdgeId: s.selectedEdgeId === routeId ? null : s.selectedEdgeId,
+      }));
+      return;
+    }
+
+    try {
+      await tauriInvoke("remove_route", { routeId });
+      const snapshot = await tauriInvoke<TopologySnapshot>("get_snapshot");
+      const nextEdgeId = snapshot.edges.some((edge) => edge.id === get().selectedEdgeId)
+        ? get().selectedEdgeId
+        : snapshot.edges[0]?.id ?? null;
+      set({
+        nodes: snapshot.nodes,
+        edges: snapshot.edges,
+        events: snapshot.recent_events,
+        selectedEdgeId: nextEdgeId,
+      });
+    } catch (error) {
+      set({ errorMessage: `Could not stop the proxy route: ${errorText(error)}` });
+    }
+  },
+
   tick: async () => {
     const { mode, paused, edges, nextEventId } = get();
     if (mode === "live" && isTauriRuntime()) {
-      const snap = await tauriInvoke<TopologySnapshot>("get_snapshot");
-      set({
-        nodes: snap.nodes,
-        edges: snap.edges,
-        events: paused ? get().events : snap.recent_events,
-      });
+      if (get().snapshotInFlight) return;
+      set({ snapshotInFlight: true });
+      try {
+        const snap = await tauriInvoke<TopologySnapshot>("get_snapshot");
+        if (get().mode !== "live") return;
+        set({
+          nodes: snap.nodes,
+          edges: snap.edges,
+          events: get().paused ? get().events : snap.recent_events,
+        });
+      } catch (error) {
+        set({ errorMessage: `Live capture failed: ${errorText(error)}` });
+      } finally {
+        set({ snapshotInFlight: false });
+      }
       return;
     }
 
@@ -396,12 +520,17 @@ export const useMeshStore = create<MeshState>((set, get) => ({
       chaos.enabled && !isSevered
         ? (chaos.latency_ms + Math.floor(Math.random() * (chaos.jitter_ms + 1))) * 1000
         : 0;
+    const transferredBytes = sample.req.length + sample.resp.length;
+    const bandwidthDelayUs =
+      chaos.enabled && chaos.bandwidth_kbps
+        ? Math.ceil((transferredBytes / (chaos.bandwidth_kbps * 1024)) * 1_000_000)
+        : 0;
 
-    const duration_us = isSevered ? 400 : sample.baseUs + addedDelayUs;
+    const duration_us = isSevered ? 400 : sample.baseUs + addedDelayUs + bandwidthDelayUs;
     const status: WireEvent["status"] = dropped
       ? {
           kind: "error",
-          detail: isSevered ? "TCP RST (Severed by Chaos)" : "Injected Fault / 503",
+          detail: isSevered ? "TCP RST (Severed by Chaos)" : "Injected TCP reset / dropped connection",
         }
       : duration_us > 100_000
         ? { kind: "slow_warn" }
@@ -425,7 +554,12 @@ export const useMeshStore = create<MeshState>((set, get) => ({
       const nextEvents = paused ? s.events : [newEvent, ...s.events].slice(0, 250);
       const updatedEdges = s.edges.map((e) => {
         if (e.id !== edge.id) return e;
-        const addedMs = e.chaos.enabled ? e.chaos.latency_ms + e.chaos.jitter_ms * 0.5 : 0;
+        const bandwidthMs = e.chaos.bandwidth_kbps
+          ? ((sample.req.length + sample.resp.length) / (e.chaos.bandwidth_kbps * 1024)) * 1000
+          : 0;
+        const addedMs = e.chaos.enabled
+          ? e.chaos.latency_ms + e.chaos.jitter_ms * 0.5 + bandwidthMs
+          : 0;
         const baseP95 = e.protocol === "redis" ? 4 : e.protocol === "postgres" ? 19 : 32;
         return {
           ...e,

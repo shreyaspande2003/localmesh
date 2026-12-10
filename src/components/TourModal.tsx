@@ -48,8 +48,8 @@ export const TourModal: React.FC<Props> = ({ onClose }) => {
             <div>
               <strong>Inject Chaos &amp; Test App Resilience</strong>
               <p>
-                Click <b>+500ms</b> (or drag Latency/Jitter/Drop %) in the Fault Switchboard to watch
-                real latencies spike and the bus trace turn amber. Press{" "}
+                In the live sandbox or on a real route, click <b>+500ms</b> (or adjust the Fault
+                Switchboard) to inject delay. Demo mode uses simulated traffic. Press{" "}
                 <kbd><Keyboard size={11} /> K</kbd> anytime to sever/restore the selected link.
               </p>
             </div>
@@ -60,9 +60,9 @@ export const TourModal: React.FC<Props> = ({ onClose }) => {
             <div>
               <strong>Attach Your Own Project</strong>
               <p>
-                Click <b>+ ATTACH STACK</b> to paste or load your <code>compose.yaml</code> (auto-generates{" "}
-                <code>compose.localmesh.override.yml</code>) or forward any localhost port (e.g.{" "}
-                <code>127.0.0.1:15432 -&gt; 127.0.0.1:5432</code>).
+                Click <b>+ ATTACH STACK</b> to scan short-form published ports in <code>compose.yaml</code>
+                or enter a port manually. This creates a localhost proxy route; point your client to
+                its listen address because Compose traffic is not rewritten automatically.
               </p>
             </div>
           </div>

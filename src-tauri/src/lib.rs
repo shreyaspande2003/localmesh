@@ -1,15 +1,13 @@
-use std::collections::HashMap;
-use std::path::PathBuf;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use localmesh_core::{
-    ChaosConfig, LicenseStatus, LicenseStore, NodeSnapshot, ProtocolKind, ProxyRouteConfig,
-    TelemetryBuffer, TopologySnapshot,
+    ChaosConfig, LicenseStatus, LicenseStore, LicenseTier, NodeSnapshot, ProtocolKind,
+    ProxyRouteConfig, TelemetryBuffer, TopologySnapshot,
 };
 use localmesh_docker::{
-    candidate_runtime_endpoints, generate_compose_override, parse_compose_services,
-    write_compose_override, DiscoveredComposeService, OverrideRouteSpec, RuntimeEndpoint,
+    candidate_runtime_endpoints, parse_compose_services, DiscoveredComposeService, RuntimeEndpoint,
 };
 use localmesh_proxy::ProxyManager;
 use serde::{Deserialize, Serialize};
@@ -31,9 +29,15 @@ struct DodoActivateReq<'a> {
 }
 
 #[derive(Deserialize)]
+struct DodoProductResp {
+    product_id: String,
+}
+
+#[derive(Deserialize)]
 struct DodoActivateResp {
-    id: Option<String>,
-    instance_id: Option<String>,
+    id: String,
+    business_id: String,
+    product: Option<DodoProductResp>,
 }
 
 #[tauri::command]
@@ -45,6 +49,31 @@ async fn list_routes(state: State<'_, AppState>) -> Result<Vec<ProxyRouteConfig>
 #[tauri::command]
 async fn add_route(state: State<'_, AppState>, route: ProxyRouteConfig) -> Result<String, String> {
     let mut proxy = state.proxy.lock().await;
+    if state.license.load_status().tier == LicenseTier::Free {
+        if route.protocol != ProtocolKind::Http1 {
+            return Err(
+                "PostgreSQL, Redis, WebSocket, and raw TCP routes require LocalMesh Pro.".into(),
+            );
+        }
+        let existing_routes = proxy.list_routes();
+        let mut nodes = HashSet::new();
+        for existing in &existing_routes {
+            nodes.insert(existing.source_label.as_str());
+            nodes.insert(existing.target_label.as_str());
+        }
+        nodes.insert(route.source_label.as_str());
+        nodes.insert(route.target_label.as_str());
+        if nodes.len() > 3 {
+            return Err("The Free plan supports up to 3 live service nodes. Activate LocalMesh Pro for more.".into());
+        }
+        if chaos_rule_is_active(&route.chaos)
+            && existing_routes
+                .iter()
+                .any(|existing| chaos_rule_is_active(&existing.chaos))
+        {
+            return Err("The Free plan supports one active chaos rule. Disable the other rule or activate LocalMesh Pro.".into());
+        }
+    }
     let bound = proxy.start_route(route).await.map_err(|e| e.to_string())?;
     Ok(bound.to_string())
 }
@@ -62,10 +91,28 @@ async fn update_chaos(
     chaos: ChaosConfig,
 ) -> Result<(), String> {
     let mut proxy = state.proxy.lock().await;
+    if state.license.load_status().tier == LicenseTier::Free
+        && chaos_rule_is_active(&chaos)
+        && proxy
+            .list_routes()
+            .iter()
+            .any(|route| route.id != route_id && chaos_rule_is_active(&route.chaos))
+    {
+        return Err("The Free plan supports one active chaos rule. Disable the other rule or activate LocalMesh Pro.".into());
+    }
     proxy
         .update_chaos(&route_id, chaos)
         .await
         .map_err(|e| e.to_string())
+}
+
+fn chaos_rule_is_active(chaos: &ChaosConfig) -> bool {
+    chaos.enabled
+        && (chaos.sever_connection
+            || chaos.latency_ms > 0
+            || chaos.jitter_ms > 0
+            || chaos.drop_rate_pct > 0.0
+            || chaos.bandwidth_kbps.unwrap_or(0) > 0)
 }
 
 #[tauri::command]
@@ -118,22 +165,6 @@ fn inspect_compose_yaml(yaml: String) -> Vec<DiscoveredComposeService> {
 }
 
 #[tauri::command]
-fn preview_compose_override(network_name: String, routes: Vec<OverrideRouteSpec>) -> String {
-    generate_compose_override(&network_name, &routes)
-}
-
-#[tauri::command]
-fn save_compose_override(
-    project_dir: String,
-    network_name: String,
-    routes: Vec<OverrideRouteSpec>,
-) -> Result<String, String> {
-    let path = write_compose_override(&PathBuf::from(project_dir), &network_name, &routes)
-        .map_err(|e| e.to_string())?;
-    Ok(path.to_string_lossy().into_owned())
-}
-
-#[tauri::command]
 fn get_license_status(state: State<'_, AppState>) -> LicenseStatus {
     state.license.load_status()
 }
@@ -147,10 +178,21 @@ async fn activate_license(
     if trimmed.is_empty() {
         return Err("License key cannot be empty".into());
     }
+    let expected_business_id = option_env!("LOCALMESH_DODO_BUSINESS_ID")
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "Pro activation is not configured in this build yet.".to_string())?;
+    let expected_product_id = option_env!("LOCALMESH_DODO_PRODUCT_ID")
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "Pro activation is not configured in this build yet.".to_string())?;
 
     let client = reqwest::Client::new();
+    let dodo_base_url = if cfg!(debug_assertions) {
+        "https://test.dodopayments.com"
+    } else {
+        "https://live.dodopayments.com"
+    };
     let resp = client
-        .post("https://live.dodopayments.com/licenses/activate")
+        .post(format!("{dodo_base_url}/licenses/activate"))
         .json(&DodoActivateReq {
             license_key: trimmed,
             name: state.license.device_id(),
@@ -169,10 +211,17 @@ async fn activate_license(
         .json::<DodoActivateResp>()
         .await
         .map_err(|e| format!("Invalid activation response: {e}"))?;
-    let instance_id = parsed
-        .instance_id
-        .or(parsed.id)
-        .unwrap_or_else(|| "dodo-active".to_string());
+    if parsed.business_id != expected_business_id {
+        return Err("This license key was issued by a different publisher.".into());
+    }
+    let product_id = parsed
+        .product
+        .map(|product| product.product_id)
+        .ok_or_else(|| "Dodo did not associate this key with a LocalMesh product.".to_string())?;
+    if product_id != expected_product_id {
+        return Err("This license key is for a different product.".into());
+    }
+    let instance_id = parsed.id;
 
     state
         .license
@@ -189,6 +238,23 @@ fn deactivate_license(state: State<'_, AppState>) -> Result<LicenseStatus, Strin
 /// so Live Proxy mode can be tested end-to-end without Docker installed.
 #[tauri::command]
 async fn start_local_sandbox(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    if state.license.load_status().tier == LicenseTier::Free {
+        let proxy = state.proxy.lock().await;
+        let mut nodes = HashSet::new();
+        for route in proxy.list_routes() {
+            nodes.insert(route.source_label);
+            nodes.insert(route.target_label);
+        }
+        nodes.extend([
+            "local-web".to_string(),
+            "sandbox-api".to_string(),
+            "sandbox-redis".to_string(),
+        ]);
+        if nodes.len() > 3 {
+            return Err("Stop your existing live routes before starting the Free sample sandbox, or activate LocalMesh Pro.".into());
+        }
+    }
+
     // 1. Spawn mock HTTP/1.1 API upstream
     let http_up = TcpListener::bind("127.0.0.1:0")
         .await
@@ -338,8 +404,6 @@ pub fn run() {
             get_snapshot,
             list_runtime_endpoints,
             inspect_compose_yaml,
-            preview_compose_override,
-            save_compose_override,
             get_license_status,
             activate_license,
             deactivate_license,

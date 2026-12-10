@@ -1,13 +1,17 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Copy, Pause, Play, Search, ShieldAlert, Zap } from "lucide-react";
+import { Copy, Pause, Play, Search, ShieldAlert, Trash2, Zap } from "lucide-react";
 import type { ChaosConfig, EdgeSnapshot, WireEvent } from "../types/mesh";
 
 interface Props {
   edge: EdgeSnapshot | undefined;
   events: WireEvent[];
   paused: boolean;
+  live: boolean;
+  chaosLocked: boolean;
   onTogglePaused: () => void;
   onUpdateChaos: (edgeId: string, chaos: ChaosConfig) => void;
+  onRemoveRoute: (edgeId: string) => void;
+  onUpgrade: () => void;
 }
 
 type FilterMode = "all" | "slow" | "errors";
@@ -18,13 +22,21 @@ export const EdgeInspector: React.FC<Props> = ({
   edge,
   events,
   paused,
+  live,
+  chaosLocked,
   onTogglePaused,
   onUpdateChaos,
+  onRemoveRoute,
+  onUpgrade,
 }) => {
   const [filter, setFilter] = useState<FilterMode>("all");
   const [search, setSearch] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<WireEvent | null>(null);
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedEvent(null);
+  }, [edge?.id]);
 
   const allEdgeEvents = useMemo(() => {
     if (!edge) return [];
@@ -47,11 +59,13 @@ export const EdgeInspector: React.FC<Props> = ({
   }, [allEdgeEvents, filter, search]);
 
   useEffect(() => {
-    if (!edge) return;
+    if (!edge || chaosLocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable) ||
+        e.repeat || e.metaKey || e.ctrlKey || e.altKey
       ) {
         return;
       }
@@ -61,14 +75,16 @@ export const EdgeInspector: React.FC<Props> = ({
           enabled:
             !edge.chaos.sever_connection ||
             edge.chaos.latency_ms > 0 ||
-            edge.chaos.drop_rate_pct > 0,
+            edge.chaos.jitter_ms > 0 ||
+            edge.chaos.drop_rate_pct > 0 ||
+            (edge.chaos.bandwidth_kbps ?? 0) > 0,
           sever_connection: !edge.chaos.sever_connection,
         });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [edge, onUpdateChaos]);
+  }, [edge, chaosLocked, onUpdateChaos]);
 
   if (!edge) {
     return (
@@ -82,7 +98,8 @@ export const EdgeInspector: React.FC<Props> = ({
   const patchChaos = (patch: Partial<ChaosConfig>) => {
     const next: ChaosConfig = { ...edge.chaos, ...patch };
     const anyActive =
-      next.sever_connection || next.latency_ms > 0 || next.jitter_ms > 0 || next.drop_rate_pct > 0;
+      next.sever_connection || next.latency_ms > 0 || next.jitter_ms > 0 ||
+      next.drop_rate_pct > 0 || (next.bandwidth_kbps ?? 0) > 0;
     if (patch.enabled === undefined) {
       next.enabled = anyActive;
     }
@@ -113,6 +130,11 @@ export const EdgeInspector: React.FC<Props> = ({
           {paused ? <Play size={13} /> : <Pause size={13} />}
           <span>{paused ? "RESUME" : "CAPTURE"}</span>
         </button>
+        {live && (
+          <button className="probe-btn stop-route-btn" onClick={() => onRemoveRoute(edge.id)} title="Stop this local proxy route">
+            <Trash2 size={12} /> <span>STOP ROUTE</span>
+          </button>
+        )}
       </header>
 
       {/* Live mini latency histogram */}
@@ -156,6 +178,7 @@ export const EdgeInspector: React.FC<Props> = ({
           <button
             className={`sever-btn ${edge.chaos.enabled && edge.chaos.sever_connection ? "active" : ""}`}
             onClick={() => patchChaos({ sever_connection: !edge.chaos.sever_connection })}
+            disabled={chaosLocked}
           >
             <ShieldAlert size={13} />
             <span>
@@ -164,12 +187,20 @@ export const EdgeInspector: React.FC<Props> = ({
           </button>
         </div>
 
+        {chaosLocked && (
+          <div className="upgrade-hint">
+            Free includes one active fault rule. Disable it on the other route or{" "}
+            <button type="button" onClick={onUpgrade}>view Pro</button>.
+          </div>
+        )}
+
         <div className="preset-strip">
           {LATENCY_PRESETS.map((preset) => (
             <button
               key={preset}
               className={edge.chaos.latency_ms === preset ? "active" : ""}
               onClick={() => patchChaos({ latency_ms: preset })}
+              disabled={chaosLocked}
             >
               {preset === 0 ? "0ms" : `+${preset}ms`}
             </button>
@@ -185,6 +216,7 @@ export const EdgeInspector: React.FC<Props> = ({
             step={50}
             value={edge.chaos.latency_ms}
             onChange={(e) => patchChaos({ latency_ms: Number(e.target.value) })}
+            disabled={chaosLocked}
           />
           <span className="mono-val">+{edge.chaos.latency_ms}ms</span>
         </label>
@@ -198,12 +230,13 @@ export const EdgeInspector: React.FC<Props> = ({
             step={25}
             value={edge.chaos.jitter_ms}
             onChange={(e) => patchChaos({ jitter_ms: Number(e.target.value) })}
+            disabled={chaosLocked}
           />
           <span className="mono-val">±{edge.chaos.jitter_ms}ms</span>
         </label>
 
         <label className="slider-row">
-          <span>DROP / 503</span>
+          <span>DROP / RST</span>
           <input
             type="range"
             min={0}
@@ -211,8 +244,26 @@ export const EdgeInspector: React.FC<Props> = ({
             step={5}
             value={edge.chaos.drop_rate_pct}
             onChange={(e) => patchChaos({ drop_rate_pct: Number(e.target.value) })}
+            disabled={chaosLocked}
           />
           <span className="mono-val">{edge.chaos.drop_rate_pct}%</span>
+        </label>
+
+        <label className="slider-row">
+          <span>BANDWIDTH</span>
+          <input
+            type="range"
+            min={0}
+            max={10000}
+            step={250}
+            value={edge.chaos.bandwidth_kbps ?? 0}
+            onChange={(e) => {
+              const value = Number(e.target.value);
+              patchChaos({ bandwidth_kbps: value === 0 ? null : value });
+            }}
+            disabled={chaosLocked}
+          />
+          <span className="mono-val">{edge.chaos.bandwidth_kbps ? `${edge.chaos.bandwidth_kbps} KB/s` : "NO CAP"}</span>
         </label>
       </section>
 

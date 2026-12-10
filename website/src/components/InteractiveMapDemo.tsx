@@ -37,8 +37,8 @@ export const InteractiveMapDemo: React.FC = () => {
   return (
     <div className="probe-shell">
       <div className="probe-bar">
-        <span>OSCILLOSCOPE // LIVE WIRE PROBE</span>
-        <span>OVERHEAD &lt;0.5ms · ZERO SDK</span>
+        <span>INTERACTIVE PREVIEW // SIMULATED TRAFFIC</span>
+        <span>LOCAL PROXY ROUTE · NO SDK</span>
       </div>
 
       <div className="probe-map">
@@ -48,7 +48,7 @@ export const InteractiveMapDemo: React.FC = () => {
             <span className="proto cyan">HTTP/1.1</span>
           </div>
           <strong>API Service :8080</strong>
-          <small>compose network alias</small>
+          <small>demo service</small>
         </div>
 
         <div className="bus-column">

@@ -75,6 +75,9 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # Set these repository Actions secrets from the Dodo business/product details.
+          LOCALMESH_DODO_BUSINESS_ID: ${{ secrets.DODO_BUSINESS_ID }}
+          LOCALMESH_DODO_PRODUCT_ID: ${{ secrets.DODO_PRODUCT_ID }}
         with:
           owner: shreyaspande2003
           repo: localmesh-releases

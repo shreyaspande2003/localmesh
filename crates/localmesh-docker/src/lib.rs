@@ -131,40 +131,6 @@ fn build_service(name: String, ports: Vec<String>) -> DiscoveredComposeService {
     }
 }
 
-/// Service port mapping used to emit a non-invasive Compose override file.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct OverrideRouteSpec {
-    pub service_name: String,
-    pub alias_port: u16,
-    pub listen_port: u16,
-}
-
-/// Generate a non-invasive `compose.localmesh.override.yml` snippet routing selected
-/// service network aliases through the LocalMesh sidecar without editing app code.
-pub fn generate_compose_override(network_name: &str, routes: &[OverrideRouteSpec]) -> String {
-    let mut out = String::from("services:\n  localmesh-proxy:\n    image: ghcr.io/localmesh/sidecar:latest\n    networks:\n");
-    out.push_str(&format!("      {network_name}:\n        aliases:\n"));
-    for r in routes {
-        out.push_str(&format!("          - {}-mesh\n", r.service_name));
-    }
-    out.push_str("    ports:\n");
-    for r in routes {
-        out.push_str(&format!("      - \"{}:{}\"\n", r.listen_port, r.alias_port));
-    }
-    out
-}
-
-pub fn write_compose_override(
-    project_dir: &Path,
-    network_name: &str,
-    routes: &[OverrideRouteSpec],
-) -> std::io::Result<std::path::PathBuf> {
-    let content = generate_compose_override(network_name, routes);
-    let dest = project_dir.join("compose.localmesh.override.yml");
-    std::fs::write(&dest, content)?;
-    Ok(dest)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

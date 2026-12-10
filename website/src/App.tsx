@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ArrowRight, Check, Download, ShieldAlert, Terminal, Zap } from "lucide-react";
+import { ArrowRight, Check, Download } from "lucide-react";
 import { InteractiveMapDemo } from "./components/InteractiveMapDemo";
 import { COMPARES, GUIDES } from "./data/seoContent";
 
@@ -9,10 +9,14 @@ type RouteView =
   | { kind: "guide"; slug: string }
   | { kind: "compare" }
   | { kind: "compareDetail"; slug: string }
-  | { kind: "referral" }
   | { kind: "terms" }
-  | { kind: "privacy" }
-  | { kind: "refund" };
+  | { kind: "privacy" };
+
+const siteEnv = (import.meta as ImportMeta & {
+  env: Record<string, string | undefined>;
+}).env;
+const checkoutCandidate = siteEnv.VITE_DODO_CHECKOUT_PRO?.trim();
+const proCheckoutUrl = checkoutCandidate && /^https:\/\//i.test(checkoutCandidate) ? checkoutCandidate : undefined;
 
 function parsePath(pathname: string): RouteView {
   if (pathname === "/guides") return { kind: "guides" };
@@ -23,25 +27,23 @@ function parsePath(pathname: string): RouteView {
   if (pathname.startsWith("/compare/")) {
     return { kind: "compareDetail", slug: pathname.replace("/compare/", "") };
   }
-  if (pathname === "/referral") return { kind: "referral" };
   if (pathname === "/terms") return { kind: "terms" };
   if (pathname === "/privacy") return { kind: "privacy" };
-  if (pathname === "/refund") return { kind: "refund" };
   return { kind: "home" };
 }
 
-function detectOsLabel(): { label: string; ext: string; pkgCmd: string } {
+function detectOsLabel(): { label: string; ext: string } {
   if (typeof navigator === "undefined") {
-    return { label: "Download macOS", ext: ".dmg", pkgCmd: "brew install --cask localmesh" };
+    return { label: "Download macOS", ext: ".dmg" };
   }
   const ua = navigator.userAgent.toLowerCase();
   if (ua.includes("win")) {
-    return { label: "Download Windows", ext: ".exe", pkgCmd: "winget install LocalMesh.App" };
+    return { label: "Download Windows", ext: ".exe" };
   }
   if (ua.includes("linux")) {
-    return { label: "Download Linux", ext: ".AppImage", pkgCmd: "curl -fsSL https://localmesh.dev/install.sh | sh" };
+    return { label: "Download Linux", ext: ".AppImage" };
   }
-  return { label: "Download macOS", ext: ".dmg", pkgCmd: "brew install --cask localmesh" };
+  return { label: "Download macOS", ext: ".dmg" };
 }
 
 export const App: React.FC = () => {
@@ -89,11 +91,11 @@ export const App: React.FC = () => {
           <section id="probe" className="hero-split">
             <div className="hero-copy">
               <div className="spec-tag">WIRE-LEVEL TOPOLOGY · ZERO OPENTELEMETRY SDK · NO EBPF</div>
-              <h1>See every SQL, Redis, and HTTP frame inside Docker Compose.</h1>
+              <h1>Inspect PostgreSQL, Redis, and HTTP traffic on local proxy routes.</h1>
               <p className="sub">
-                LocalMesh runs a sub-millisecond Rust user-space proxy across macOS, Windows WSL2,
-                and Linux—giving you a live 60 FPS service map and 1-click Toxiproxy-grade chaos
-                sliders with zero code edits.
+                LocalMesh is a Rust desktop proxy for macOS, Windows, and Linux. Route a local client
+                through it to inspect supported wire traffic, view service edges, and inject latency,
+                jitter, drops, bandwidth limits, or connection resets.
               </p>
 
               <div className="hero-ctas">
@@ -107,13 +109,13 @@ export const App: React.FC = () => {
                   <span>{os.label} ({os.ext})</span>
                 </a>
                 <a className="btn-outline" href="#pricing">
-                  <span>LAUNCH PRO · $29 ONCE</span>
+                  <span>LAUNCH PRO · $9 ONCE</span>
                 </a>
               </div>
 
               <div className="cli-strip">
-                <Terminal size={13} />
-                <code>{os.pkgCmd}</code>
+                <Download size={13} />
+                <span>Installers and release notes are available on GitHub Releases.</span>
               </div>
             </div>
 
@@ -146,13 +148,13 @@ export const App: React.FC = () => {
                     <td>Shopify Toxiproxy</td>
                     <td>Free OSS</td>
                     <td>CLI/API only; zero topology map; blind TCP bytes</td>
-                    <td>Visual 60 FPS sliders + decoded SQL/Redis/HTTP</td>
+                    <td>Visual proxy-route map + decoded SQL/Redis/HTTP</td>
                   </tr>
                   <tr>
                     <td>Proxyman</td>
                     <td>$89–$99 once</td>
                     <td>HTTP/WS only; no Docker graph or Postgres/Redis</td>
-                    <td>Full backend stack + TCP chaos at $29 Launch</td>
+                    <td>Local TCP proxy routes + wire inspection at $9 Launch</td>
                   </tr>
                   <tr>
                     <td>OrbStack</td>
@@ -166,10 +168,12 @@ export const App: React.FC = () => {
           </section>
 
           <section id="pricing" className="section">
-            <div className="section-label">[ 03 / PERPETUAL LICENSING ]</div>
-            <h2>Pay once. Own your local debugging rig forever.</h2>
+            <div className="section-label">[ 03 / PRICING ]</div>
+            <h2>LocalMesh Pro starts at $9 one time.</h2>
             <p className="muted">
-              Processed globally via Dodo Payments (Apple Pay, Google Pay, cards · 14-day refund).
+              {proCheckoutUrl
+                ? "Launch pricing is $9 once. Checkout is hosted by Dodo Payments."
+                : "Launch pricing is $9 once. Checkout will be enabled when the payment link is configured."}
             </p>
 
             <div className="pricing-grid">
@@ -177,37 +181,26 @@ export const App: React.FC = () => {
                 <span className="tier">COMMUNITY // FREE</span>
                 <div className="amount">$0</div>
                 <ul>
-                  <li><Check size={14} /> Live 60 FPS topology (up to 3 nodes)</li>
-                  <li><Check size={14} /> HTTP/1.1 wire inspection</li>
-                  <li><Check size={14} /> 1 active Chaos rule + Demo Stack</li>
+                  <li><Check size={14} /> Simulated demo and local sample sandbox</li>
+                  <li><Check size={14} /> HTTP/1.1 custom routes, up to 3 nodes</li>
+                  <li><Check size={14} /> 1 active chaos rule at a time</li>
                 </ul>
-                <button className="btn-outline full">Download Free</button>
+                <a className="btn-outline full" href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest" target="_blank" rel="noreferrer">Download Free</a>
               </div>
 
               <div className="price-card featured">
-                <span className="tier">LAUNCH PRO // 3 DEVICES</span>
-                <div className="amount">
-                  $29 <span>one-time</span>
-                </div>
+                <span className="tier">LAUNCH PRO // ONE-TIME</span>
+                <div className="amount">$9 <span>one-time</span></div>
                 <ul>
-                  <li><Check size={14} /> Unlimited nodes &amp; Compose auto-override</li>
-                  <li><Check size={14} /> PostgreSQL (pgwire) &amp; Redis (RESP) dissectors</li>
-                  <li><Check size={14} /> Full Chaos suite + V1.5 gRPC/Protobuf included</li>
+                  <li><Check size={14} /> PostgreSQL, Redis, WebSocket, and raw TCP routes</li>
+                  <li><Check size={14} /> Unlimited live nodes and multiple active chaos rules</li>
+                  <li><Check size={14} /> Latency, jitter, drop, bandwidth, and sever controls</li>
                 </ul>
-                <button className="btn-cyan full">Get Launch Pro · $29</button>
-              </div>
-
-              <div className="price-card">
-                <span className="tier">TEAM PACK // 5 SEATS</span>
-                <div className="amount">
-                  $149 <span>one-time</span>
-                </div>
-                <ul>
-                  <li><Check size={14} /> 5 transferable Pro seats (Mac, Win, Linux)</li>
-                  <li><Check size={14} /> Expense-ready VAT/GST invoice via Dodo</li>
-                  <li><Check size={14} /> Priority GitHub issue triage</li>
-                </ul>
-                <button className="btn-outline full">Buy Team Pack · $149</button>
+                {proCheckoutUrl ? (
+                  <a className="btn-cyan full" href={proCheckoutUrl}>Get Launch Pro · $9</a>
+                ) : (
+                  <button className="btn-cyan full" disabled title="Set VITE_DODO_CHECKOUT_PRO in Vercel to enable checkout">Checkout setup in progress</button>
+                )}
               </div>
             </div>
           </section>
@@ -276,7 +269,7 @@ export const App: React.FC = () => {
                 <thead>
                   <tr>
                     <th>Capability</th>
-                    <th>LocalMesh ($29 Launch)</th>
+                    <th>LocalMesh ($9 Launch)</th>
                     <th>{doc.competitor}</th>
                   </tr>
                 </thead>
@@ -295,27 +288,14 @@ export const App: React.FC = () => {
         );
       })()}
 
-      {view.kind === "referral" && (
-        <main className="subpage article">
-          <h1>Community Referral Program</h1>
-          <p className="lead">
-            Share a real clip of LocalMesh debugging your Compose or localhost stack and unlock Pro.
-          </p>
-          <ul>
-            <li><Zap size={14} /> <strong>Free Pro Lifetime Key:</strong> Reddit walkthrough reaching 15+ upvotes.</li>
-            <li><ShieldAlert size={14} /> <strong>50% Off Launch Pro:</strong> 12s X/YouTube Short reaching 1,500+ views.</li>
-          </ul>
-        </main>
-      )}
-
       {view.kind === "terms" && (
         <main className="subpage article">
           <h1>Terms of Service &amp; Licensing</h1>
-          <p className="lead">Last updated: December 2026 · Contact: support@localmesh.dev</p>
+          <p className="lead">Last updated: December 2026 · Contact: <a href="https://github.com/shreyaspande2003/localmesh/issues" target="_blank" rel="noreferrer">LocalMesh GitHub Issues</a></p>
           <ul>
-            <li><strong>Perpetual License:</strong> A Pro Launch ($29) or Pro Standard ($39) license grants lifetime use of LocalMesh v1.x on up to 3 personal or work devices. Team Pack ($149) covers 5 transferable seats.</li>
+            <li><strong>License:</strong> Launch Pro is priced at $9 one time. Review the license scope and terms during checkout.</li>
             <li><strong>Local Execution:</strong> LocalMesh runs locally on your machine. You are responsible for only proxying and testing services you own or are authorized to debug.</li>
-            <li><strong>Merchant of Record:</strong> Online orders and tax compliance are processed by Dodo Payments.</li>
+            <li><strong>Payments:</strong> {proCheckoutUrl ? "Purchases use the hosted Dodo Payments checkout." : "No payment can be made through this site until checkout is configured."}</li>
           </ul>
         </main>
       )}
@@ -326,31 +306,18 @@ export const App: React.FC = () => {
           <p className="lead">100% local-first · Zero payload or telemetry collection.</p>
           <ul>
             <li><strong>Zero Wire Telemetry:</strong> LocalMesh never uploads SQL queries, Redis keys, HTTP headers, Docker configurations, or repo contents to any external server.</li>
-            <li><strong>Offline License Caching:</strong> During one-time Pro activation, only your license key and a hashed machine identifier are sent to Dodo Payments; subsequent launches verify offline.</li>
+            <li><strong>License Activation:</strong> Activation contacts Dodo Payments with the license key and this machine's hostname label. Local traffic payloads are not part of that request.</li>
           </ul>
         </main>
       )}
 
-      {view.kind === "refund" && (
-        <main className="subpage article">
-          <h1>14-Day Money-Back Guarantee</h1>
-          <p className="lead">Try LocalMesh risk-free across macOS, Windows, and Linux.</p>
-          <p>
-            If LocalMesh Pro does not work cleanly with your local Docker Compose or localhost workflow, email{" "}
-            <code>support@localmesh.dev</code> with your Dodo Payments order ID within 14 days of purchase for a full refund—no hoops.
-          </p>
-        </main>
-      )}
-
       <footer className="footer">
-        <span>LOCALMESH · 100% OFFLINE RUST &amp; TAURI WIRE INSTRUMENT</span>
+        <span>LOCALMESH · LOCAL-FIRST RUST &amp; TAURI WIRE INSTRUMENT</span>
         <div className="footer-links">
           <a href="/llms.txt">llms.txt</a>
           <a href="/sitemap.xml">sitemap.xml</a>
           <button onClick={() => navigate("/terms")}>Terms</button>
           <button onClick={() => navigate("/privacy")}>Privacy</button>
-          <button onClick={() => navigate("/refund")}>Refunds</button>
-          <button onClick={() => navigate("/referral")}>Referral</button>
           <button onClick={() => navigate("/guides")}>Guides</button>
           <button onClick={() => navigate("/compare")}>Compare</button>
         </div>

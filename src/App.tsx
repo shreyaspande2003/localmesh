@@ -8,6 +8,7 @@ import {
   Plus,
   Radio,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { TopologyCanvas } from "./canvas/TopologyCanvas";
 import { EdgeInspector } from "./components/EdgeInspector";
@@ -28,17 +29,21 @@ export const App: React.FC = () => {
     license,
     runtimes,
     sandboxBusy,
+    errorMessage,
     selectEdge,
     togglePaused,
     setMode,
     updateChaos,
     addRoute,
+    removeRoute,
     startLocalSandbox,
     inspectComposeYaml,
     loadLicense,
     activateLicense,
     deactivateLicense,
     tick,
+    loadRuntimes,
+    clearError,
   } = useMeshStore();
 
   const [showRouteModal, setShowRouteModal] = useState(false);
@@ -47,7 +52,8 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     void loadLicense();
-  }, [loadLicense]);
+    void loadRuntimes();
+  }, [loadLicense, loadRuntimes]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -57,6 +63,12 @@ export const App: React.FC = () => {
   }, [tick]);
 
   const selectedEdge = edges.find((e) => e.id === selectedEdgeId);
+  const chaosLocked = license.tier !== "pro" && edges.some((edge) =>
+    edge.id !== selectedEdgeId && edge.chaos.enabled && (
+      edge.chaos.sever_connection || edge.chaos.latency_ms > 0 || edge.chaos.jitter_ms > 0 ||
+      edge.chaos.drop_rate_pct > 0 || (edge.chaos.bandwidth_kbps ?? 0) > 0
+    ),
+  );
   const totalRps = edges.reduce((acc, e) => acc + e.rps, 0);
 
   return (
@@ -153,6 +165,15 @@ export const App: React.FC = () => {
           </div>
         </header>
 
+        {errorMessage && (
+          <div className="app-error-banner" role="alert">
+            <span>{errorMessage}</span>
+            <button className="icon-btn" onClick={clearError} aria-label="Dismiss error">
+              <X size={13} />
+            </button>
+          </div>
+        )}
+
         <main className="workspace">
           <div className="canvas-pane">
             {mode === "demo" && (
@@ -191,8 +212,12 @@ export const App: React.FC = () => {
             edge={selectedEdge}
             events={events}
             paused={paused}
+            live={mode === "live"}
+            chaosLocked={chaosLocked}
             onTogglePaused={togglePaused}
             onUpdateChaos={updateChaos}
+            onRemoveRoute={removeRoute}
+            onUpgrade={() => setShowLicenseModal(true)}
           />
         </main>
       </div>
@@ -202,6 +227,8 @@ export const App: React.FC = () => {
           onClose={() => setShowRouteModal(false)}
           onAddRoute={addRoute}
           onInspectCompose={inspectComposeYaml}
+          isPro={license.tier === "pro"}
+          onUpgrade={() => setShowLicenseModal(true)}
         />
       )}
       {showLicenseModal && (

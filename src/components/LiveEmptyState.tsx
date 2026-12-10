@@ -29,20 +29,20 @@ export const LiveEmptyState: React.FC<Props> = ({
         </div>
 
         <p className="empty-desc">
-          LocalMesh sits between your services as a transparent Rust TCP proxy (&lt;0.5ms overhead)
-          and decodes HTTP/1.1, PostgreSQL (pgwire), and Redis (RESP) frames with zero SDKs.
+          LocalMesh forwards TCP traffic only when a client is configured to use a LocalMesh route.
+          It can inspect HTTP/1.1, PostgreSQL (pgwire), and Redis (RESP) traffic without SDKs.
         </p>
 
         <div className="steps-3">
           <div className="step-box">
             <span>01 // ATTACH</span>
-            <strong>Route a Compose stack or local port</strong>
-            <small>No OpenTelemetry SDKs or code changes required.</small>
+            <strong>Choose a service or local port</strong>
+            <small>Point the client to the route's localhost listen address.</small>
           </div>
           <div className="step-box">
             <span>02 // INSPECT</span>
             <strong>Click any bus line on the map</strong>
-            <small>Read live SQL queries, Redis keys, and HTTP payloads.</small>
+            <small>Read supported payload previews for traffic using that route.</small>
           </div>
           <div className="step-box">
             <span>03 // CHAOS</span>
@@ -56,7 +56,7 @@ export const LiveEmptyState: React.FC<Props> = ({
             <span className="eyebrow">DETECTED RUNTIMES:</span>
             {runtimes.map((rt) => (
               <span key={rt.runtime} className={`rt-badge ${rt.detected ? "up" : ""}`}>
-                {rt.runtime}: {rt.detected ? "ONLINE" : "NOT RUNNING"}
+                {rt.runtime}: {rt.detected ? "SOCKET FOUND" : "NOT DETECTED"}
               </span>
             ))}
           </div>

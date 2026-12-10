@@ -23,15 +23,15 @@ export const GUIDES: GuideDoc[] = [
     title: "How to Visualize Docker Compose Network Traffic (Live, Without K8s)",
     query: "how to visualize docker compose network traffic",
     summary:
-      "Static YAML diagrammers only show compose.yaml structure. See how LocalMesh attaches via docker.sock to render live req/s, p95 latency, and decoded SQL/Redis flows.",
+      "Scan Compose services for published host ports, then route selected localhost traffic through LocalMesh to inspect supported protocols and latency.",
     problem:
-      "Tools like Compoviz or `docker compose alpha viz` render static boxes from YAML, while tailing 6 terminal windows hides N+1 SQL queries and slow downstream calls.",
+      "A Compose file describes services and port mappings, but does not show the traffic your application sends through a proxy or how long those calls take.",
     solution: [
-      "LocalMesh watches Docker Desktop, OrbStack, or Colima via docker.sock / Windows named pipe.",
-      "Click 'Attach Compose Stack' to generate a non-invasive compose.localmesh.override.yml routing service aliases through the user-space Rust proxy.",
-      "Watch live packet pulses, p95 latencies, and error heatmaps render at 60 FPS without adding OpenTelemetry SDKs.",
+      "Publish the service port in Compose and start the service as usual.",
+      "Load compose.yaml in LocalMesh to find service names and published ports, then create a local proxy route.",
+      "Point the client you are debugging at the LocalMesh listen port; only traffic using that route appears in the map.",
     ],
-    snippet: `docker compose -f compose.yaml -f compose.localmesh.override.yml up`,
+    snippet: `ports:\n  - \"5432:5432\"\n\n# Configure the client to use LocalMesh's displayed proxy port.`,
   },
   {
     slug: "toxiproxy-gui-alternative",
@@ -42,7 +42,7 @@ export const GUIDES: GuideDoc[] = [
     problem:
       "Engineers using toxiproxy-cli frequently hit Docker bridge 127.0.0.1 vs container subnet confusion and cannot see which SQL query or HTTP path actually timed out.",
     solution: [
-      "Click any live service edge on the LocalMesh map to open inline Latency, Jitter, Drop %, and Sever Link (K) sliders.",
+      "Click any configured proxy route on the LocalMesh map to adjust Latency, Jitter, Drop %, Bandwidth, and Sever Link (K).",
       "No toxiproxy-cli commands or JSON API calls on port 8474 required.",
       "See decoded pgwire queries and RESP commands fail live as you drag the slider.",
     ],
@@ -57,10 +57,10 @@ export const GUIDES: GuideDoc[] = [
     problem:
       "Cilium Hubble requires a Kubernetes CNI, and pure eBPF sidecars often fail on macOS Docker Desktop or Windows WSL2 with CONFIG_BPF_SYSCALL or RLIMIT_MEMLOCK errors.",
     solution: [
-      "LocalMesh runs a pure user-space Tokio async proxy with <0.5ms p99 overhead.",
-      "Zero kernel modules, zero Minikube/Kind overhead, and full Apple Silicon + Windows 11 compatibility.",
+      "LocalMesh runs a user-space Tokio TCP proxy and does not require kernel eBPF support.",
+      "No kernel modules or Kubernetes cluster are needed for a route configured through the local proxy.",
     ],
-    snippet: `brew install --cask localmesh   # macOS\nwinget install LocalMesh.App    # Windows`,
+    snippet: `# Start a route in LocalMesh, then configure your client to use its localhost listen address.`,
   },
   {
     slug: "inspect-postgres-queries-docker",
@@ -97,12 +97,12 @@ export const COMPARES: CompareDoc[] = [
     slug: "localmesh-vs-toxiproxy",
     competitor: "Shopify Toxiproxy",
     title: "LocalMesh vs. Shopify Toxiproxy",
-    price: "Free OSS (CLI) vs. $29 Launch Lifetime",
+    price: "Free OSS (CLI) vs. $9 LocalMesh Launch",
     summary:
-      "Toxiproxy pioneered local TCP chaos, but leaves you in the terminal with blind TCP pipes. LocalMesh adds a 60 FPS service map and binary wire dissectors.",
+      "Toxiproxy provides configurable TCP chaos from the CLI/API. LocalMesh adds a visual map for configured routes and protocol-aware event previews.",
     rows: [
-      { label: "Interface", localmesh: "60 FPS Canvas Service Map + Sliders", competitor: "CLI + HTTP JSON API (:8474)" },
-      { label: "Docker Compose Attach", localmesh: "1-Click compose override generator", competitor: "Manual container/IP wiring" },
+      { label: "Interface", localmesh: "Canvas service map + fault controls", competitor: "CLI + HTTP JSON API (:8474)" },
+      { label: "Compose workflow", localmesh: "Scan published ports and configure a local proxy route", competitor: "Manual container/IP wiring" },
       { label: "Wire Protocol Decoding", localmesh: "HTTP/1.1, pgwire v3, RESP2/RESP3", competitor: "None (opaque TCP bytes)" },
       { label: "Latency & Sever Toggles", localmesh: "Live slider + keyboard shortcut (K)", competitor: "Manual CLI commands" },
     ],
@@ -111,13 +111,13 @@ export const COMPARES: CompareDoc[] = [
     slug: "localmesh-vs-aspire-dashboard",
     competitor: "Standalone Aspire Dashboard",
     title: "LocalMesh vs. Standalone Aspire Dashboard",
-    price: "Free OTLP Viewer vs. $29 Launch Lifetime",
+    price: "Free OTLP Viewer vs. $9 LocalMesh Launch",
     summary:
       "Microsoft's Aspire Dashboard requires OpenTelemetry SDK instrumentation in every service—and disables its Graph view in standalone mode without a resource service.",
     rows: [
-      { label: "SDK Instrumentation", localmesh: "Zero SDKs, zero code edits", competitor: "Requires OTel SDK per language/service" },
-      { label: "Live Service Map", localmesh: "Instant pulsing topology on attach", competitor: "Unavailable in standalone mode without resource service" },
-      { label: "Chaos Fault Injection", localmesh: "Built-in Latency, Jitter, Drop, TCP RST", competitor: "None" },
+      { label: "SDK Instrumentation", localmesh: "No SDK required for configured proxy routes", competitor: "Requires OTel SDK per language/service" },
+      { label: "Service Map", localmesh: "Map of routes configured through the proxy", competitor: "Unavailable in standalone mode without resource service" },
+      { label: "Chaos Fault Injection", localmesh: "Latency, jitter, drop, bandwidth, TCP reset on proxy routes", competitor: "None" },
       { label: "Raw SQL / Redis Payloads", localmesh: "Full pgwire & RESP capture", competitor: "Depends on OTel span attributes" },
     ],
   },
@@ -125,14 +125,14 @@ export const COMPARES: CompareDoc[] = [
     slug: "localmesh-vs-proxyman",
     competitor: "Proxyman",
     title: "LocalMesh vs. Proxyman",
-    price: "$89–$99 once vs. $29 Launch Lifetime",
+    price: "$89–$99 once vs. $9 LocalMesh Launch",
     summary:
       "Proxyman is fantastic for mobile/browser HTTP MITM debugging, while LocalMesh is built specifically for backend Docker Compose topologies, Postgres, Redis, and TCP chaos.",
     rows: [
-      { label: "Service-to-Service Graph", localmesh: "60 FPS Live Topology Map", competitor: "Request list / tree only" },
+      { label: "Service-to-Service Graph", localmesh: "Topology of configured local proxy routes", competitor: "Request list / tree only" },
       { label: "Postgres & Redis Wire", localmesh: "Native pgwire v3 & RESP2/RESP3", competitor: "HTTP/HTTPS/WS/GraphQL only" },
-      { label: "Inter-Container Chaos", localmesh: "Latency, Jitter, Drop %, Sever Link", competitor: "HTTP bandwidth/delay throttling only" },
-      { label: "One-Time Price", localmesh: "$29 Launch / $39 Standard (3 devices)", competitor: "$89 Standard (1 device) / $99 Personal" },
+      { label: "Per-Route Chaos", localmesh: "Latency, jitter, drop %, bandwidth, sever link", competitor: "HTTP bandwidth/delay throttling only" },
+      { label: "One-Time Price", localmesh: "$9 Launch Pro", competitor: "$89 Standard (1 device) / $99 Personal" },
     ],
   },
 ];

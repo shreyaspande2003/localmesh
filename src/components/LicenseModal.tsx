@@ -41,6 +41,18 @@ export const LicenseModal: React.FC<Props> = ({
     }
   };
 
+  const handleDeactivate = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await onDeactivate();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="modal-backdrop">
       <div className="modal-card">
@@ -61,11 +73,13 @@ export const LicenseModal: React.FC<Props> = ({
               <span>STATUS</span>
               <code className={license.tier === "pro" ? "cyan-text" : ""}>
                 {license.tier === "pro"
-                  ? `PRO (${license.key_masked ?? "ACTIVE"}) · OFFLINE VERIFIED`
-                  : "FREE (3 NODES · 1 CHAOS RULE)"}
+                  ? `PRO (${license.key_masked ?? "ACTIVE"}) · CACHED LOCALLY`
+                  : "FREE (HTTP · 3 LIVE NODES · 1 ACTIVE FAULT)"}
               </code>
             </div>
           </div>
+
+          {license.tier === "pro" && error && <div className="error-banner" role="alert">{error}</div>}
 
           {license.tier === "free" ? (
             <form onSubmit={handleActivate} className="modal-form">
@@ -86,7 +100,7 @@ export const LicenseModal: React.FC<Props> = ({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Buy Launch Pro ($29)
+                  Buy Launch Pro ($9)
                 </a>
                 <button type="submit" className="btn-primary" disabled={busy}>
                   <KeyRound size={13} />
@@ -97,19 +111,15 @@ export const LicenseModal: React.FC<Props> = ({
           ) : (
             <div className="modal-actions">
               <span className="offline-note">
-                <ShieldCheck size={13} /> Cached locally—works 100% offline.
+                <ShieldCheck size={13} /> Cached on this device; clearing it does not release a Dodo activation slot.
               </span>
               <button
                 type="button"
                 className="btn-ghost"
-                onClick={async () => {
-                  setBusy(true);
-                  await onDeactivate();
-                  setBusy(false);
-                }}
+                onClick={() => void handleDeactivate()}
                 disabled={busy}
               >
-                Deactivate Device
+                Clear Local License
               </button>
             </div>
           )}
