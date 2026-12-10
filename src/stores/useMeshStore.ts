@@ -139,6 +139,18 @@ async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Prom
   return invoke<T>(cmd, args);
 }
 
+export interface RuntimeEndpoint {
+  runtime: string;
+  uri: string;
+  detected: boolean;
+}
+
+export interface DiscoveredComposeService {
+  name: string;
+  ports: string[];
+  inferred_protocol: ProtocolKind;
+}
+
 interface MeshState {
   mode: "demo" | "live";
   nodes: NodeSnapshot[];
@@ -148,12 +160,16 @@ interface MeshState {
   paused: boolean;
   nextEventId: number;
   license: LicenseStatus;
+  runtimes: RuntimeEndpoint[];
+  sandboxBusy: boolean;
   selectEdge: (edgeId: string | null) => void;
   togglePaused: () => void;
   setMode: (mode: "demo" | "live") => void;
   updateChaos: (edgeId: string, chaos: ChaosConfig) => Promise<void>;
   addRoute: (route: Omit<ProxyRouteConfig, "chaos">) => Promise<void>;
   startLocalSandbox: () => Promise<void>;
+  loadRuntimes: () => Promise<void>;
+  inspectComposeYaml: (yaml: string) => Promise<DiscoveredComposeService[]>;
   loadLicense: () => Promise<void>;
   activateLicense: (key: string) => Promise<void>;
   deactivateLicense: () => Promise<void>;
@@ -161,13 +177,17 @@ interface MeshState {
 }
 
 export const useMeshStore = create<MeshState>((set, get) => ({
-  mode: isTauriRuntime() ? "live" : "demo",
+  // Always open in Demo Stack so first-launch users see an alive service map immediately
+  // instead of a blank screen before attaching a repo.
+  mode: "demo",
   nodes: DEMO_NODES,
   edges: DEMO_EDGES,
   events: [],
   selectedEdgeId: "api->postgres",
   paused: false,
   nextEventId: 1,
+  runtimes: [],
+  sandboxBusy: false,
   license: {
     tier: "free",
     key_masked: null,
@@ -179,19 +199,88 @@ export const useMeshStore = create<MeshState>((set, get) => ({
 
   selectEdge: (edgeId) => set({ selectedEdgeId: edgeId }),
   togglePaused: () => set((s) => ({ paused: !s.paused })),
-  setMode: (mode) =>
+  setMode: (mode) => {
     set({
       mode,
       nodes: mode === "demo" ? DEMO_NODES : [],
       edges: mode === "demo" ? DEMO_EDGES : [],
       events: [],
-    }),
+      selectedEdgeId: mode === "demo" ? "api->postgres" : null,
+    });
+    if (mode === "live") {
+      void get().loadRuntimes();
+      void get().tick();
+    }
+  },
 
   startLocalSandbox: async () => {
-    if (!isTauriRuntime()) return;
-    await tauriInvoke<string[]>("start_local_sandbox");
-    set({ mode: "live", selectedEdgeId: "local-web->sandbox-api" });
-    await get().tick();
+    set({ sandboxBusy: true });
+    try {
+      if (isTauriRuntime()) {
+        await tauriInvoke<string[]>("start_local_sandbox");
+        set({ mode: "live", selectedEdgeId: "local-web->sandbox-api" });
+        await get().tick();
+      } else {
+        set({
+          mode: "live",
+          nodes: DEMO_NODES,
+          edges: DEMO_EDGES,
+          selectedEdgeId: "api->postgres",
+        });
+      }
+    } finally {
+      set({ sandboxBusy: false });
+    }
+  },
+
+  loadRuntimes: async () => {
+    if (!isTauriRuntime()) {
+      set({
+        runtimes: [
+          { runtime: "Docker Desktop (Windows)", uri: "//./pipe/docker_engine", detected: false },
+          { runtime: "Docker Desktop (Unix)", uri: "/var/run/docker.sock", detected: false },
+        ],
+      });
+      return;
+    }
+    const list = await tauriInvoke<RuntimeEndpoint[]>("list_runtime_endpoints");
+    set({ runtimes: list });
+  },
+
+  inspectComposeYaml: async (yaml) => {
+    if (isTauriRuntime()) {
+      return tauriInvoke<DiscoveredComposeService[]>("inspect_compose_yaml", { yaml });
+    }
+    // Lightweight browser fallback parser when previewing in Vite
+    const lines = yaml.split(/\r?\n/);
+    const out: DiscoveredComposeService[] = [];
+    let inServices = false;
+    let cur: DiscoveredComposeService | null = null;
+    for (const raw of lines) {
+      const t = raw.trim();
+      if (!t || t.startsWith("#")) continue;
+      const indent = raw.length - raw.trimStart().length;
+      if (indent === 0) {
+        if (cur) out.push(cur);
+        cur = null;
+        inServices = t.startsWith("services:");
+        continue;
+      }
+      if (inServices && indent === 2 && t.endsWith(":")) {
+        if (cur) out.push(cur);
+        const name = t.slice(0, -1);
+        const low = name.toLowerCase();
+        cur = {
+          name,
+          ports: [],
+          inferred_protocol: low.includes("postgres") || low === "pg" ? "postgres" : low.includes("redis") ? "redis" : "http1",
+        };
+      } else if (cur && t.startsWith("-") && /\d+:\d+/.test(t)) {
+        cur.ports.push(t.replace(/^-/, "").trim().replace(/['"]/g, ""));
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
   },
 
   loadLicense: async () => {

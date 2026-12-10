@@ -1,9 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { Cpu, GitBranch, KeyRound, Play, Plus, Radio, ShieldCheck } from "lucide-react";
+import {
+  Cpu,
+  GitBranch,
+  HelpCircle,
+  KeyRound,
+  Play,
+  Plus,
+  Radio,
+  ShieldCheck,
+} from "lucide-react";
 import { TopologyCanvas } from "./canvas/TopologyCanvas";
 import { EdgeInspector } from "./components/EdgeInspector";
 import { LicenseModal } from "./components/LicenseModal";
+import { LiveEmptyState } from "./components/LiveEmptyState";
 import { RouteModal } from "./components/RouteModal";
+import { TourModal } from "./components/TourModal";
 import { useMeshStore } from "./stores/useMeshStore";
 
 export const App: React.FC = () => {
@@ -15,12 +26,15 @@ export const App: React.FC = () => {
     selectedEdgeId,
     paused,
     license,
+    runtimes,
+    sandboxBusy,
     selectEdge,
     togglePaused,
     setMode,
     updateChaos,
     addRoute,
     startLocalSandbox,
+    inspectComposeYaml,
     loadLicense,
     activateLicense,
     deactivateLicense,
@@ -29,6 +43,7 @@ export const App: React.FC = () => {
 
   const [showRouteModal, setShowRouteModal] = useState(false);
   const [showLicenseModal, setShowLicenseModal] = useState(false);
+  const [showTourModal, setShowTourModal] = useState(false);
 
   useEffect(() => {
     void loadLicense();
@@ -53,7 +68,7 @@ export const App: React.FC = () => {
         <button
           className={`rail-btn ${mode === "demo" ? "active" : ""}`}
           onClick={() => setMode("demo")}
-          title="Built-in Demo Stack"
+          title="Interactive Demo Stack"
         >
           <Cpu size={17} />
         </button>
@@ -77,6 +92,13 @@ export const App: React.FC = () => {
           title="License & Pro Activation"
         >
           <KeyRound size={17} />
+        </button>
+        <button
+          className="rail-btn"
+          onClick={() => setShowTourModal(true)}
+          title="How to Test & Use LocalMesh"
+        >
+          <HelpCircle size={17} />
         </button>
         <div className="rail-spacer" />
         <div className="rail-shield" title="100% Local Zero-Telemetry Proxy">
@@ -105,10 +127,24 @@ export const App: React.FC = () => {
               <KeyRound size={11} />
               <span>{license.tier === "pro" ? "PRO" : "FREE"}</span>
             </button>
-            {mode === "live" && nodes.length === 0 && (
-              <button className="btn-ghost" onClick={() => void startLocalSandbox()}>
-                <Play size={12} /> RUN LOCAL SANDBOX
+            {mode === "demo" ? (
+              <button
+                className="btn-ghost"
+                onClick={() => void startLocalSandbox()}
+                disabled={sandboxBusy}
+              >
+                <Play size={12} /> {sandboxBusy ? "STARTING..." : "TRY LIVE SANDBOX"}
               </button>
+            ) : (
+              nodes.length === 0 && (
+                <button
+                  className="btn-ghost"
+                  onClick={() => void startLocalSandbox()}
+                  disabled={sandboxBusy}
+                >
+                  <Play size={12} /> {sandboxBusy ? "STARTING..." : "RUN LOCAL SANDBOX"}
+                </button>
+              )
             )}
             <button className="attach-btn" onClick={() => setShowRouteModal(true)}>
               <Plus size={13} />
@@ -119,15 +155,36 @@ export const App: React.FC = () => {
 
         <main className="workspace">
           <div className="canvas-pane">
+            {mode === "demo" && (
+              <div className="demo-banner">
+                <span>
+                  <b>DEMO MODE:</b> Exploring simulated Docker Compose traffic. Click any bus line
+                  to inspect SQL/Redis &amp; test <b>+500ms</b> chaos.
+                </span>
+                <button onClick={() => setMode("live")}>Switch to Live Proxy →</button>
+              </div>
+            )}
+
             <div className="canvas-hud">
               <span>DRAG RACK MODULES · CLICK ANY BUS TRACE TO INSPECT &amp; INJECT FAULTS</span>
             </div>
+
             <TopologyCanvas
               nodes={nodes}
               edges={edges}
               selectedEdgeId={selectedEdgeId}
               onSelectEdge={selectEdge}
             />
+
+            {mode === "live" && nodes.length === 0 && (
+              <LiveEmptyState
+                runtimes={runtimes}
+                sandboxBusy={sandboxBusy}
+                onStartSandbox={() => void startLocalSandbox()}
+                onOpenAttach={() => setShowRouteModal(true)}
+                onSwitchToDemo={() => setMode("demo")}
+              />
+            )}
           </div>
 
           <EdgeInspector
@@ -141,7 +198,11 @@ export const App: React.FC = () => {
       </div>
 
       {showRouteModal && (
-        <RouteModal onClose={() => setShowRouteModal(false)} onAddRoute={addRoute} />
+        <RouteModal
+          onClose={() => setShowRouteModal(false)}
+          onAddRoute={addRoute}
+          onInspectCompose={inspectComposeYaml}
+        />
       )}
       {showLicenseModal && (
         <LicenseModal
@@ -151,6 +212,7 @@ export const App: React.FC = () => {
           onDeactivate={deactivateLicense}
         />
       )}
+      {showTourModal && <TourModal onClose={() => setShowTourModal(false)} />}
     </div>
   );
 };
