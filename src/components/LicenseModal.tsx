@@ -100,7 +100,7 @@ export const LicenseModal: React.FC<Props> = ({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Buy Launch Pro ($9)
+                  Buy Launch Pro ($19)
                 </a>
                 <button type="submit" className="btn-primary" disabled={busy}>
                   <KeyRound size={13} />

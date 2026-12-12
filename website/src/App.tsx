@@ -1,5 +1,13 @@
 import React, { useMemo, useState } from "react";
-import { ArrowRight, Check, Download } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Download,
+  ShieldCheck,
+  Terminal,
+  Zap,
+} from "lucide-react";
 import { InteractiveMapDemo } from "./components/InteractiveMapDemo";
 import { COMPARES, GUIDES } from "./data/seoContent";
 
@@ -16,7 +24,103 @@ const siteEnv = (import.meta as ImportMeta & {
   env: Record<string, string | undefined>;
 }).env;
 const checkoutCandidate = siteEnv.VITE_DODO_CHECKOUT_PRO?.trim();
-const proCheckoutUrl = checkoutCandidate && /^https:\/\//i.test(checkoutCandidate) ? checkoutCandidate : undefined;
+const proCheckoutUrl =
+  checkoutCandidate && /^https:\/\//i.test(checkoutCandidate) ? checkoutCandidate : undefined;
+
+const STACK_ITEMS = [
+  "Docker Compose",
+  "OrbStack",
+  "Colima",
+  "Windows WSL2",
+  "PostgreSQL 17",
+  "Redis 7",
+  "Prisma",
+  "Drizzle",
+  "SQLAlchemy",
+  "pgx",
+  "ioredis",
+  "Node.js",
+  "FastAPI",
+  "Go",
+  "Rust",
+  "HTTP/1.1",
+  "WebSockets",
+];
+
+const PROTOCOL_TABS = [
+  {
+    id: "pgwire",
+    label: "PGWIRE v3",
+    title: "Live PostgreSQL queries without ORM log spam",
+    desc: "Decodes Startup, Simple ('Q'), and Extended Prepared Statements ('P'/'B'/'E') plus SQLSTATE ErrorResponse frames with exact microsecond durations.",
+    code: `// Edge: api -> postgres:5432  [4.8ms · 80B in / 43B out]
+Parse/Bind/Execute:
+  SELECT id, email, plan FROM users WHERE id = $1
+
+Server Reply:
+  DataRow (1 row) -> CommandComplete SELECT 1`,
+  },
+  {
+    id: "resp",
+    label: "RESP2 / RESP3",
+    title: "Pipelined Redis commands paired in FIFO order",
+    desc: "Tracks multi-command pipelines per connection, flags -ERR replies, and highlights commands slower than 10ms.",
+    code: `// Edge: api -> redis:6379  [1.1ms · 32B in / 42B out]
+Client:
+  *2\\r\\n$3\\r\\nGET\\r\\n$14\\r\\nsession:usr_42\\r\\n
+
+Server:
+  $42\\r\\n{"uid":42,"tier":"pro"}\\r\\n`,
+  },
+  {
+    id: "http",
+    label: "HTTP/1.1 & WS",
+    title: "Keep-alive HTTP inspection + 1-click Copy as cURL",
+    desc: "Extracts method, path, status code, Content-Length body previews (capped at 16 KB), and flags 5xx errors and >100ms calls.",
+    code: `// Edge: frontend -> api:8080  [16.4ms · 200 OK]
+POST /api/v1/checkout HTTP/1.1
+{"cart_id":"c_91a","total":4900}
+
+HTTP/1.1 201 Created  ->  {"status":"paid"}`,
+  },
+  {
+    id: "chaos",
+    label: "CHAOS PROBE",
+    title: "Visual fault injection without toxiproxy-cli",
+    desc: "Dial fixed latency, random jitter, probabilistic drops, bandwidth caps, or press K to sever a TCP link and verify your fallback live.",
+    code: `// Fault Switchboard on [api -> redis]
+LATENCY:   +500ms  (±50ms jitter)
+DROP RATE: 25%     (TCP RST)
+SHORTCUT:  Press [K] to sever / restore link instantly`,
+  },
+];
+
+const FAQS = [
+  {
+    q: "Why a user-space Rust proxy instead of eBPF?",
+    a: "Pure eBPF agents frequently hit CONFIG_BPF_SYSCALL, RLIMIT_MEMLOCK, or ARM64 issues on Docker Desktop for Mac and Windows WSL2. A user-space Tokio async proxy runs reliably everywhere with <0.5ms overhead.",
+  },
+  {
+    q: "Do I need OpenTelemetry SDKs or code changes?",
+    a: "No. Point any local client or Compose published port at a LocalMesh route and it decodes HTTP/1.1, PostgreSQL (pgwire v3), and Redis (RESP2/RESP3) directly off the wire.",
+  },
+  {
+    q: "Does my traffic or SQL ever leave my machine?",
+    a: "Never. LocalMesh runs 100% locally with zero payload telemetry or cloud uploads. Only your license key and a hashed machine ID are sent during one-time Pro activation.",
+  },
+  {
+    q: "Why $19 one-time instead of a monthly subscription?",
+    a: "Developers already pay too many monthly SaaS bills for local utilities. Launch Pro is $19 once (early-bird; later $29 Standard) across 3 devices.",
+  },
+  {
+    q: "Does it work on OrbStack, Colima, and bare localhost?",
+    a: "Yes. LocalMesh checks standard Docker Desktop (Unix & Windows named pipe), OrbStack, and Colima sockets, and works with any bare localhost TCP service.",
+  },
+  {
+    q: "Is there a free version to test first?",
+    a: "Yes. Community Free includes the interactive Demo Stack, the 1-click Local Sandbox (no Docker required), HTTP/1.1 proxy routes up to 3 nodes, and 1 active chaos rule.",
+  },
+];
 
 function parsePath(pathname: string): RouteView {
   if (pathname === "/guides") return { kind: "guides" };
@@ -50,6 +154,8 @@ export const App: React.FC = () => {
   const [path, setPath] = useState<string>(() =>
     typeof window !== "undefined" ? window.location.pathname : "/"
   );
+  const [activeTab, setActiveTab] = useState(0);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const os = useMemo(() => detectOsLabel(), []);
   const view = parsePath(path);
 
@@ -58,6 +164,8 @@ export const App: React.FC = () => {
     setPath(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  const tab = PROTOCOL_TABS[activeTab];
 
   return (
     <div className="site">
@@ -69,7 +177,7 @@ export const App: React.FC = () => {
 
         <div className="nav-links">
           <a href="#probe" onClick={() => navigate("/")}>01 / PROBE</a>
-          <a href="#matrix" onClick={() => navigate("/")}>02 / MATRIX</a>
+          <a href="#decoder" onClick={() => navigate("/")}>02 / PROTOCOLS</a>
           <a href="#pricing" onClick={() => navigate("/")}>03 / LICENSE</a>
           <button onClick={() => navigate("/guides")}>GUIDES</button>
           <button onClick={() => navigate("/compare")}>COMPARE</button>
@@ -93,9 +201,9 @@ export const App: React.FC = () => {
               <div className="spec-tag">WIRE-LEVEL TOPOLOGY · ZERO OPENTELEMETRY SDK · NO EBPF</div>
               <h1>Inspect PostgreSQL, Redis, and HTTP traffic on local proxy routes.</h1>
               <p className="sub">
-                LocalMesh is a Rust desktop proxy for macOS, Windows, and Linux. Route a local client
-                through it to inspect supported wire traffic, view service edges, and inject latency,
-                jitter, drops, bandwidth limits, or connection resets.
+                A Rust &amp; Tauri desktop instrument for macOS, Windows, and Linux. Route local
+                clients or Compose ports through LocalMesh to read decoded wire frames and inject
+                latency, jitter, drops, bandwidth limits, or TCP resets in one click.
               </p>
 
               <div className="hero-ctas">
@@ -109,23 +217,110 @@ export const App: React.FC = () => {
                   <span>{os.label} ({os.ext})</span>
                 </a>
                 <a className="btn-outline" href="#pricing">
-                  <span>LAUNCH PRO · $9 ONCE</span>
+                  <span>LAUNCH PRO · $19 ONCE</span>
                 </a>
               </div>
 
-              <div className="cli-strip">
-                <Download size={13} />
-                <span>Installers and release notes are available on GitHub Releases.</span>
+              <div className="hero-pills">
+                <span><ShieldCheck size={12} /> 100% Local &amp; Offline</span>
+                <span><Zap size={12} /> &lt;4 MB Native Installer</span>
+                <span><Terminal size={12} /> Built-in Local Sandbox</span>
               </div>
             </div>
 
             <div className="hero-probe">
+              <div className="probe-glow" />
               <InteractiveMapDemo />
             </div>
           </section>
 
+          {/* Marquee Strip */}
+          <div className="marquee-wrap" aria-label="Supported developer stacks">
+            <div className="marquee-track">
+              {[...STACK_ITEMS, ...STACK_ITEMS].map((item, idx) => (
+                <span key={`${item}-${idx}`} className="marquee-item">
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Before vs After Decoder */}
+          <section id="decoder" className="section">
+            <div className="section-label">[ 02 / BEFORE VS. AFTER ]</div>
+            <h2>Stop grepping 6 scrolling terminal windows for one slow query.</h2>
+            <div className="compare-split">
+              <div className="split-card raw">
+                <div className="split-head">
+                  <span>WITHOUT LOCALMESH // DOCKER STDOUT</span>
+                  <span className="pill-err">NO TIMING · NO CHAOS</span>
+                </div>
+                <pre>{`postgres-1  | 2026-12-12 18:10:02 LOG: execute <unnamed>: SELECT...
+api-1       | Error: read ECONNRESET
+redis-1     | 1:M 12 Dec 2026 18:10:02.114 * DB saved
+api-1       | GET /api/orders 500 512.4ms
+worker-1    | retrying job #4412 (attempt 3)...
+postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
+              </div>
+
+              <div className="split-card decoded">
+                <div className="split-head">
+                  <span>WITH LOCALMESH // DECODED WIRE STREAM</span>
+                  <span className="pill-cyan">EXACT µs · 1-CLICK FAULTS</span>
+                </div>
+                <div className="decoded-rows">
+                  <div className="d-row ok">
+                    <span>api → postgres</span>
+                    <code>SELECT id, email FROM users WHERE id = $1</code>
+                    <b>4.8ms</b>
+                  </div>
+                  <div className="d-row ok">
+                    <span>api → redis</span>
+                    <code>GET session:usr_42</code>
+                    <b>1.1ms</b>
+                  </div>
+                  <div className="d-row warn">
+                    <span>api → redis [CHAOS]</span>
+                    <code>+500ms injected latency · histogram spike</code>
+                    <b>501.2ms</b>
+                  </div>
+                  <div className="d-row err">
+                    <span>api → postgres [RST]</span>
+                    <code>ERROR [42P01]: relation does not exist</code>
+                    <b>ERR</b>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Interactive Protocol Explorer */}
+          <section className="section">
+            <div className="section-label">[ 03 / PROTOCOL DISSECTORS ]</div>
+            <h2>Built on stateful Rust wire parsers, not blind TCP pipes.</h2>
+            <div className="tab-strip">
+              {PROTOCOL_TABS.map((t, idx) => (
+                <button
+                  key={t.id}
+                  className={idx === activeTab ? "active" : ""}
+                  onClick={() => setActiveTab(idx)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div className="explorer-card">
+              <div className="explorer-copy">
+                <h3>{tab.title}</h3>
+                <p>{tab.desc}</p>
+              </div>
+              <pre className="explorer-code">{tab.code}</pre>
+            </div>
+          </section>
+
+          {/* Competitive Matrix */}
           <section id="matrix" className="section">
-            <div className="section-label">[ 02 / COMPETITIVE ARCHITECTURE ]</div>
+            <div className="section-label">[ 04 / COMPETITIVE ARCHITECTURE ]</div>
             <h2>Why user-space Rust beats CLI chaos proxies &amp; SDK dashboards</h2>
             <div className="table-wrap">
               <table>
@@ -154,7 +349,7 @@ export const App: React.FC = () => {
                     <td>Proxyman</td>
                     <td>$89–$99 once</td>
                     <td>HTTP/WS only; no Docker graph or Postgres/Redis</td>
-                    <td>Local TCP proxy routes + wire inspection at $9 Launch</td>
+                    <td>Local TCP proxy routes + wire inspection at $19 Launch</td>
                   </tr>
                   <tr>
                     <td>OrbStack</td>
@@ -167,13 +362,14 @@ export const App: React.FC = () => {
             </div>
           </section>
 
+          {/* Pricing */}
           <section id="pricing" className="section">
-            <div className="section-label">[ 03 / PRICING ]</div>
-            <h2>LocalMesh Pro starts at $9 one time.</h2>
+            <div className="section-label">[ 05 / PERPETUAL LICENSING ]</div>
+            <h2>Launch Pro is $19 one-time. Own it forever.</h2>
             <p className="muted">
               {proCheckoutUrl
-                ? "Launch pricing is $9 once. Checkout is hosted by Dodo Payments."
-                : "Launch pricing is $9 once. Checkout will be enabled when the payment link is configured."}
+                ? "Early-bird launch price ($19 once, later $29 Standard). Checkout hosted by Dodo Payments."
+                : "Early-bird launch price ($19 once, later $29 Standard). Online checkout will go live shortly."}
             </p>
 
             <div className="pricing-grid">
@@ -181,27 +377,86 @@ export const App: React.FC = () => {
                 <span className="tier">COMMUNITY // FREE</span>
                 <div className="amount">$0</div>
                 <ul>
-                  <li><Check size={14} /> Simulated demo and local sample sandbox</li>
-                  <li><Check size={14} /> HTTP/1.1 custom routes, up to 3 nodes</li>
+                  <li><Check size={14} /> Interactive Demo Stack &amp; Local Sandbox</li>
+                  <li><Check size={14} /> HTTP/1.1 custom routes (up to 3 live nodes)</li>
                   <li><Check size={14} /> 1 active chaos rule at a time</li>
                 </ul>
-                <a className="btn-outline full" href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest" target="_blank" rel="noreferrer">Download Free</a>
+                <a
+                  className="btn-outline full"
+                  href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Download Free
+                </a>
               </div>
 
               <div className="price-card featured">
-                <span className="tier">LAUNCH PRO // ONE-TIME</span>
-                <div className="amount">$9 <span>one-time</span></div>
+                <span className="tier">LAUNCH PRO // 3 DEVICES</span>
+                <div className="amount">
+                  $19 <span>one-time</span>
+                </div>
+                <div className="price-anchor">Later $29 Standard · No subscription</div>
                 <ul>
-                  <li><Check size={14} /> PostgreSQL, Redis, WebSocket, and raw TCP routes</li>
-                  <li><Check size={14} /> Unlimited live nodes and multiple active chaos rules</li>
-                  <li><Check size={14} /> Latency, jitter, drop, bandwidth, and sever controls</li>
+                  <li><Check size={14} /> PostgreSQL, Redis, WebSocket &amp; raw TCP routes</li>
+                  <li><Check size={14} /> Unlimited live nodes &amp; simultaneous chaos rules</li>
+                  <li><Check size={14} /> Latency, jitter, drop, bandwidth &amp; sever controls</li>
                 </ul>
                 {proCheckoutUrl ? (
-                  <a className="btn-cyan full" href={proCheckoutUrl}>Get Launch Pro · $9</a>
+                  <a className="btn-cyan full" href={proCheckoutUrl}>
+                    Get Launch Pro · $19
+                  </a>
                 ) : (
-                  <button className="btn-cyan full" disabled title="Set VITE_DODO_CHECKOUT_PRO in Vercel to enable checkout">Checkout setup in progress</button>
+                  <a
+                    className="btn-cyan full"
+                    href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Download v0.1.x Free While Beta
+                  </a>
                 )}
               </div>
+
+              <div className="price-card">
+                <span className="tier">TEAM PACK // 5 SEATS</span>
+                <div className="amount">
+                  $99 <span>one-time</span>
+                </div>
+                <div className="price-anchor">$19.80 / seat · Expense-ready invoice</div>
+                <ul>
+                  <li><Check size={14} /> 5 transferable Pro seats (Mac, Win, Linux)</li>
+                  <li><Check size={14} /> VAT/GST invoice via Dodo Payments</li>
+                  <li><Check size={14} /> Priority bug triage &amp; feature input</li>
+                </ul>
+                <button className="btn-outline full" disabled={!proCheckoutUrl}>
+                  {proCheckoutUrl ? "Buy Team Pack · $99" : "Team Checkout Coming Soon"}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* FAQ Accordion */}
+          <section className="section">
+            <div className="section-label">[ 06 / FAQ ]</div>
+            <h2>Common engineering questions</h2>
+            <div className="faq-list">
+              {FAQS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <button
+                    key={item.q}
+                    className={`faq-item ${isOpen ? "open" : ""}`}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  >
+                    <div className="faq-q">
+                      <span>{item.q}</span>
+                      <ChevronDown size={15} className="faq-chev" />
+                    </div>
+                    {isOpen && <p className="faq-a">{item.a}</p>}
+                  </button>
+                );
+              })}
             </div>
           </section>
         </main>
@@ -269,7 +524,7 @@ export const App: React.FC = () => {
                 <thead>
                   <tr>
                     <th>Capability</th>
-                    <th>LocalMesh ($9 Launch)</th>
+                    <th>LocalMesh ($19 Launch)</th>
                     <th>{doc.competitor}</th>
                   </tr>
                 </thead>
@@ -291,11 +546,10 @@ export const App: React.FC = () => {
       {view.kind === "terms" && (
         <main className="subpage article">
           <h1>Terms of Service &amp; Licensing</h1>
-          <p className="lead">Last updated: December 2026 · Contact: <a href="https://github.com/shreyaspande2003/localmesh/issues" target="_blank" rel="noreferrer">LocalMesh GitHub Issues</a></p>
+          <p className="lead">Last updated: December 2026</p>
           <ul>
-            <li><strong>License:</strong> Launch Pro is priced at $9 one time. Review the license scope and terms during checkout.</li>
-            <li><strong>Local Execution:</strong> LocalMesh runs locally on your machine. You are responsible for only proxying and testing services you own or are authorized to debug.</li>
-            <li><strong>Payments:</strong> {proCheckoutUrl ? "Purchases use the hosted Dodo Payments checkout." : "No payment can be made through this site until checkout is configured."}</li>
+            <li><strong>Perpetual License:</strong> Launch Pro ($19 one-time; later $29 Standard) covers up to 3 devices across v1.x. Team Pack ($99) covers 5 transferable seats.</li>
+            <li><strong>Local Execution:</strong> Only proxy and test services you own or are authorized to debug.</li>
           </ul>
         </main>
       )}
@@ -303,16 +557,16 @@ export const App: React.FC = () => {
       {view.kind === "privacy" && (
         <main className="subpage article">
           <h1>Privacy Policy</h1>
-          <p className="lead">100% local-first · Zero payload or telemetry collection.</p>
+          <p className="lead">100% local-first · Zero wire payload telemetry.</p>
           <ul>
-            <li><strong>Zero Wire Telemetry:</strong> LocalMesh never uploads SQL queries, Redis keys, HTTP headers, Docker configurations, or repo contents to any external server.</li>
-            <li><strong>License Activation:</strong> Activation contacts Dodo Payments with the license key and this machine's hostname label. Local traffic payloads are not part of that request.</li>
+            <li>LocalMesh never uploads SQL queries, Redis commands, HTTP bodies, or Compose files to any external server.</li>
+            <li>During one-time Pro activation, only your license key and device identifier are sent to Dodo Payments; subsequent launches verify locally.</li>
           </ul>
         </main>
       )}
 
       <footer className="footer">
-        <span>LOCALMESH · LOCAL-FIRST RUST &amp; TAURI WIRE INSTRUMENT</span>
+        <span>LOCALMESH · 100% OFFLINE RUST &amp; TAURI WIRE INSTRUMENT</span>
         <div className="footer-links">
           <a href="/llms.txt">llms.txt</a>
           <a href="/sitemap.xml">sitemap.xml</a>

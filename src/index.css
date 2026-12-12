@@ -145,6 +145,10 @@ body {
 }
 
 .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   background: #22d3ee;
   color: #071318;
   font-family: "IBM Plex Mono", monospace;
@@ -156,6 +160,10 @@ body {
 }
 
 .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   background: transparent;
   color: #cbd5e1;
   border: 1px solid #2a3140;
@@ -163,6 +171,11 @@ body {
   font-size: 12px;
   padding: 8px 14px;
   cursor: pointer;
+}
+
+.btn-ghost:hover {
+  border-color: #3d485f;
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .workspace {

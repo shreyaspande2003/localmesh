@@ -119,6 +119,15 @@ export const EdgeInspector: React.FC<Props> = ({
   // Last 24 events for live mini oscilloscope histogram
   const sparkBars = allEdgeEvents.slice(0, 24).reverse();
 
+  const formatCopyText = (ev: WireEvent, asCurl: boolean) => {
+    if (asCurl && (ev.protocol === "http1" || ev.protocol === "web_socket")) {
+      const firstLine = ev.request_preview.split(/\r?\n/)[0] ?? "GET / HTTP/1.1";
+      const [method = "GET", path = "/"] = firstLine.split(" ");
+      return `curl -i -X ${method} "http://localhost:8080${path}"`;
+    }
+    return ev.request_preview;
+  };
+
   return (
     <aside className="inspector">
       <header className="inspector-header">
@@ -157,7 +166,16 @@ export const EdgeInspector: React.FC<Props> = ({
                 : ms > 100
                   ? "warn"
                   : "ok";
-            return (
+            const formatCopyText = (ev: WireEvent, asCurl: boolean) => {
+    if (asCurl && (ev.protocol === "http1" || ev.protocol === "web_socket")) {
+      const firstLine = ev.request_preview.split(/\r?\n/)[0] ?? "GET / HTTP/1.1";
+      const [method = "GET", path = "/"] = firstLine.split(" ");
+      return `curl -i -X ${method} "http://localhost:8080${path}"`;
+    }
+    return ev.request_preview;
+  };
+
+  return (
               <span
                 key={`bar-${ev.id}`}
                 className={`osc-bar ${cls}`}
@@ -316,13 +334,30 @@ export const EdgeInspector: React.FC<Props> = ({
             <span className="mono-val">
               RX {selectedEvent.bytes_in}B · TX {selectedEvent.bytes_out}B
             </span>
-            <button
-              className="copy-btn"
-              onClick={() => copyPayload(selectedEvent.request_preview, "COPIED")}
-            >
-              <Copy size={12} />
-              <span>{copiedLabel ?? (edge.protocol === "postgres" ? "COPY SQL" : "COPY WIRE")}</span>
-            </button>
+            <div style={{ display: "inline-flex", gap: 6 }}>
+              {(edge.protocol === "http1" || edge.protocol === "web_socket") && (
+                <button
+                  className="copy-btn"
+                  onClick={() => copyPayload(formatCopyText(selectedEvent, true), "CURL COPIED")}
+                >
+                  <Copy size={12} />
+                  <span>{copiedLabel === "CURL COPIED" ? "CURL COPIED" : "COPY cURL"}</span>
+                </button>
+              )}
+              <button
+                className="copy-btn"
+                onClick={() => copyPayload(formatCopyText(selectedEvent, false), "COPIED")}
+              >
+                <Copy size={12} />
+                <span>
+                  {copiedLabel === "COPIED"
+                    ? "COPIED"
+                    : edge.protocol === "postgres"
+                      ? "COPY SQL"
+                      : "COPY WIRE"}
+                </span>
+              </button>
+            </div>
           </div>
           <pre>{selectedEvent.request_preview}</pre>
           <pre className="resp">{selectedEvent.response_preview}</pre>

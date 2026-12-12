@@ -13,7 +13,8 @@
 
 ## Pricing
 - Community: free demo and HTTP/1.1 features.
-- Launch Pro: planned $9 one-time price. Online checkout is not configured yet.
+- Launch Pro: planned $19 one-time early-bird price (later $29 Standard, 3 devices). Online checkout is not configured yet.
+- Team Pack: planned $99 one-time price (5 transferable seats).
 
 ## Guides
 - /guides/visualize-docker-compose-network-traffic

@@ -97,7 +97,7 @@ export const COMPARES: CompareDoc[] = [
     slug: "localmesh-vs-toxiproxy",
     competitor: "Shopify Toxiproxy",
     title: "LocalMesh vs. Shopify Toxiproxy",
-    price: "Free OSS (CLI) vs. $9 LocalMesh Launch",
+    price: "Free OSS (CLI) vs. $19 Launch Pro",
     summary:
       "Toxiproxy provides configurable TCP chaos from the CLI/API. LocalMesh adds a visual map for configured routes and protocol-aware event previews.",
     rows: [
@@ -111,7 +111,7 @@ export const COMPARES: CompareDoc[] = [
     slug: "localmesh-vs-aspire-dashboard",
     competitor: "Standalone Aspire Dashboard",
     title: "LocalMesh vs. Standalone Aspire Dashboard",
-    price: "Free OTLP Viewer vs. $9 LocalMesh Launch",
+    price: "Free OTLP Viewer vs. $19 Launch Pro",
     summary:
       "Microsoft's Aspire Dashboard requires OpenTelemetry SDK instrumentation in every service—and disables its Graph view in standalone mode without a resource service.",
     rows: [
@@ -125,14 +125,14 @@ export const COMPARES: CompareDoc[] = [
     slug: "localmesh-vs-proxyman",
     competitor: "Proxyman",
     title: "LocalMesh vs. Proxyman",
-    price: "$89–$99 once vs. $9 LocalMesh Launch",
+    price: "$89–$99 once vs. $19 Launch Pro",
     summary:
       "Proxyman is fantastic for mobile/browser HTTP MITM debugging, while LocalMesh is built specifically for backend Docker Compose topologies, Postgres, Redis, and TCP chaos.",
     rows: [
       { label: "Service-to-Service Graph", localmesh: "Topology of configured local proxy routes", competitor: "Request list / tree only" },
       { label: "Postgres & Redis Wire", localmesh: "Native pgwire v3 & RESP2/RESP3", competitor: "HTTP/HTTPS/WS/GraphQL only" },
       { label: "Per-Route Chaos", localmesh: "Latency, jitter, drop %, bandwidth, sever link", competitor: "HTTP bandwidth/delay throttling only" },
-      { label: "One-Time Price", localmesh: "$9 Launch Pro", competitor: "$89 Standard (1 device) / $99 Personal" },
+      { label: "One-Time Price", localmesh: "$19 Launch Pro (later $29)", competitor: "$89 Standard (1 device) / $99 Personal" },
     ],
   },
 ];
