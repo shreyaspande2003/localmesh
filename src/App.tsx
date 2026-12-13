@@ -17,6 +17,7 @@ import { LiveEmptyState } from "./components/LiveEmptyState";
 import { RouteModal } from "./components/RouteModal";
 import { TourModal } from "./components/TourModal";
 import { useMeshStore } from "./stores/useMeshStore";
+import logoIcon from "./assets/logo-icon.png";
 
 export const App: React.FC = () => {
   const {
@@ -75,7 +76,7 @@ export const App: React.FC = () => {
     <div className="app-shell">
       <aside className="telemetry-rail">
         <div className="rail-logo" title="LocalMesh Wire Instrument">
-          LM
+          <img src={logoIcon} alt="LocalMesh" />
         </div>
         <button
           className={`rail-btn ${mode === "demo" ? "active" : ""}`}
@@ -220,6 +221,23 @@ export const App: React.FC = () => {
             onUpgrade={() => setShowLicenseModal(true)}
           />
         </main>
+
+        <footer className="status-bar" aria-label="Engine status">
+          <span className="status-dot-group">
+            <span className={`status-led ${mode === "live" ? "live" : "demo"}`} />
+            <span>Engine: Tokio Async</span>
+          </span>
+          <span className="status-sep">·</span>
+          <span>Zero Telemetry (100% Local)</span>
+          <span className="status-sep">·</span>
+          <span className="status-kbd">[K] Sever Link</span>
+          <span className="status-spacer" />
+          <span>{nodes.length} nodes</span>
+          <span className="status-sep">·</span>
+          <span>{edges.length} buses</span>
+          <span className="status-sep">·</span>
+          <span className="cyan-text">{totalRps.toFixed(1)} req/s</span>
+        </footer>
       </div>
 
       {showRouteModal && (

@@ -3,7 +3,10 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  Database,
   Download,
+  Globe,
+  Layers,
   ShieldCheck,
   Terminal,
   Zap,
@@ -171,7 +174,7 @@ export const App: React.FC = () => {
     <div className="site">
       <nav className="nav">
         <button className="logo" onClick={() => navigate("/")}>
-          <span className="logo-box">LM</span>
+          <img src="/logo-icon.png" alt="LocalMesh" className="logo-img" />
           <span>LOCALMESH</span>
         </button>
 
@@ -245,6 +248,29 @@ export const App: React.FC = () => {
             </div>
           </div>
 
+          {/* Animated Product Walkthrough */}
+          <section className="section demo-showcase">
+            <div className="section-label">[ 02 / 8-SECOND WALKTHROUGH ]</div>
+            <h2>Watch a healthy bus turn amber and sever live in one click.</h2>
+            <div className="demo-frame">
+              <div className="demo-frame-bar">
+                <span className="demo-dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span>LocalMesh Desktop · Click trace → +500ms Chaos → Sever Link [K]</span>
+                <span className="demo-live-pill">LOOPING DEMO</span>
+              </div>
+              <img
+                src="/localmesh-demo.webp"
+                alt="Animated walkthrough of LocalMesh selecting api to redis, injecting +500ms latency chaos, and severing the TCP link."
+                className="demo-media"
+                loading="lazy"
+              />
+            </div>
+          </section>
+
           {/* Before vs After Decoder */}
           <section id="decoder" className="section">
             <div className="section-label">[ 02 / BEFORE VS. AFTER ]</div>
@@ -305,7 +331,11 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
                   className={idx === activeTab ? "active" : ""}
                   onClick={() => setActiveTab(idx)}
                 >
-                  {t.label}
+                  {t.id === "pgwire" && <Database size={12} />}
+                  {t.id === "resp" && <Layers size={12} />}
+                  {t.id === "http" && <Globe size={12} />}
+                  {t.id === "chaos" && <Zap size={12} />}
+                  <span>{t.label}</span>
                 </button>
               ))}
             </div>
@@ -392,6 +422,7 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
               </div>
 
               <div className="price-card featured">
+                <span className="price-badge">RECOMMENDED</span>
                 <span className="tier">LAUNCH PRO // 3 DEVICES</span>
                 <div className="amount">
                   $19 <span>one-time</span>
@@ -565,17 +596,50 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
         </main>
       )}
 
-      <footer className="footer">
-        <span>LOCALMESH · 100% OFFLINE RUST &amp; TAURI WIRE INSTRUMENT</span>
-        <div className="footer-links">
+      <footer className="footer-grid">
+        <div className="footer-brand">
+          <div className="footer-logo">
+            <img src="/logo-icon.png" alt="LocalMesh" className="logo-img" />
+            <span>LOCALMESH</span>
+          </div>
+          <p>
+            100% offline Rust &amp; Tauri v2 wire-level service map, protocol dissector, and chaos
+            instrument for macOS, Windows, and Linux.
+          </p>
+        </div>
+
+        <div className="footer-col">
+          <h4>Product</h4>
+          <a href="#probe" onClick={() => navigate("/")}>Interactive Probe</a>
+          <a href="#decoder" onClick={() => navigate("/")}>Protocol Dissectors</a>
+          <a href="#pricing" onClick={() => navigate("/")}>Pricing ($19 Launch)</a>
+          <a
+            href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Download Latest
+          </a>
+        </div>
+
+        <div className="footer-col">
+          <h4>Resources</h4>
+          <button onClick={() => navigate("/guides")}>Developer Guides</button>
+          <button onClick={() => navigate("/compare")}>Comparisons</button>
           <a href="/llms.txt">llms.txt</a>
           <a href="/sitemap.xml">sitemap.xml</a>
-          <button onClick={() => navigate("/terms")}>Terms</button>
-          <button onClick={() => navigate("/privacy")}>Privacy</button>
-          <button onClick={() => navigate("/guides")}>Guides</button>
-          <button onClick={() => navigate("/compare")}>Compare</button>
+        </div>
+
+        <div className="footer-col">
+          <h4>Legal</h4>
+          <button onClick={() => navigate("/terms")}>Terms of Service</button>
+          <button onClick={() => navigate("/privacy")}>Privacy Policy</button>
+          <span className="footer-note">Zero payload telemetry</span>
         </div>
       </footer>
+      <div className="footer-bottom">
+        <span>© {new Date().getFullYear()} LocalMesh · Built with Rust, Tokio &amp; Tauri v2</span>
+      </div>
     </div>
   );
 };
