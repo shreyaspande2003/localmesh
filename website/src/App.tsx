@@ -139,18 +139,25 @@ function parsePath(pathname: string): RouteView {
   return { kind: "home" };
 }
 
-function detectOsLabel(): { label: string; ext: string } {
+const RELEASE_BASE = "https://github.com/shreyaspande2003/localmesh-releases/releases/download/v0.1.6";
+const RELEASES_LATEST = "https://github.com/shreyaspande2003/localmesh-releases/releases/latest";
+const DL_WIN = `${RELEASE_BASE}/LocalMesh_0.1.3_x64-setup.exe`;
+const DL_MAC_ARM = `${RELEASE_BASE}/LocalMesh_0.1.3_aarch64.dmg`;
+const DL_MAC_INTEL = `${RELEASE_BASE}/LocalMesh_0.1.3_x64.dmg`;
+const DL_LINUX = `${RELEASE_BASE}/LocalMesh_0.1.3_amd64.AppImage`;
+
+function detectOsLabel(): { label: string; ext: string; url: string } {
   if (typeof navigator === "undefined") {
-    return { label: "Download macOS", ext: ".dmg" };
+    return { label: "Download macOS", ext: ".dmg", url: DL_MAC_ARM };
   }
   const ua = navigator.userAgent.toLowerCase();
   if (ua.includes("win")) {
-    return { label: "Download Windows", ext: ".exe" };
+    return { label: "Download Windows", ext: ".exe", url: DL_WIN };
   }
   if (ua.includes("linux")) {
-    return { label: "Download Linux", ext: ".AppImage" };
+    return { label: "Download Linux", ext: ".AppImage", url: DL_LINUX };
   }
-  return { label: "Download macOS", ext: ".dmg" };
+  return { label: "Download macOS", ext: ".dmg", url: DL_MAC_ARM };
 }
 
 export const App: React.FC = () => {
@@ -188,8 +195,7 @@ export const App: React.FC = () => {
 
         <a
           className="cta-sm"
-          href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest"
-          target="_blank"
+          href={os.url}
           rel="noreferrer"
         >
           <Download size={13} />
@@ -201,6 +207,7 @@ export const App: React.FC = () => {
         <main>
           <section id="probe" className="hero-split">
             <div className="hero-copy">
+              <div className="beta-pill">PUBLIC BETA · v0.1.6 · FREE WHILE IN PRE-LAUNCH</div>
               <div className="spec-tag">WIRE-LEVEL TOPOLOGY · ZERO OPENTELEMETRY SDK · NO EBPF</div>
               <h1>Inspect PostgreSQL, Redis, and HTTP traffic on local proxy routes.</h1>
               <p className="sub">
@@ -212,16 +219,28 @@ export const App: React.FC = () => {
               <div className="hero-ctas">
                 <a
                   className="btn-cyan"
-                  href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest"
-                  target="_blank"
+                  href={os.url}
                   rel="noreferrer"
                 >
                   <Download size={15} />
                   <span>{os.label} ({os.ext})</span>
                 </a>
                 <a className="btn-outline" href="#pricing">
-                  <span>LAUNCH PRO · $19 ONCE</span>
+                  <span>{proCheckoutUrl ? "LAUNCH PRO · $19 ONCE" : "EARLY-BIRD $19 (SOON)"}</span>
                 </a>
+              </div>
+
+              <div className="os-alt-links" aria-label="Direct installer downloads">
+                <span>Direct builds:</span>
+                <a href={DL_WIN}>Windows .exe</a>
+                <span>·</span>
+                <a href={DL_MAC_ARM}>macOS Silicon .dmg</a>
+                <span>·</span>
+                <a href={DL_MAC_INTEL}>macOS Intel .dmg</a>
+                <span>·</span>
+                <a href={DL_LINUX}>Linux .AppImage</a>
+                <span>·</span>
+                <a href={RELEASES_LATEST} target="_blank" rel="noreferrer">All builds</a>
               </div>
 
               <div className="hero-pills">
@@ -273,7 +292,7 @@ export const App: React.FC = () => {
 
           {/* Before vs After Decoder */}
           <section id="decoder" className="section">
-            <div className="section-label">[ 02 / BEFORE VS. AFTER ]</div>
+            <div className="section-label">[ 03 / BEFORE VS. AFTER ]</div>
             <h2>Stop grepping 6 scrolling terminal windows for one slow query.</h2>
             <div className="compare-split">
               <div className="split-card raw">
@@ -322,7 +341,7 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
 
           {/* Interactive Protocol Explorer */}
           <section className="section">
-            <div className="section-label">[ 03 / PROTOCOL DISSECTORS ]</div>
+            <div className="section-label">[ 04 / PROTOCOL DISSECTORS ]</div>
             <h2>Built on stateful Rust wire parsers, not blind TCP pipes.</h2>
             <div className="tab-strip">
               {PROTOCOL_TABS.map((t, idx) => (
@@ -350,7 +369,7 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
 
           {/* Competitive Matrix */}
           <section id="matrix" className="section">
-            <div className="section-label">[ 04 / COMPETITIVE ARCHITECTURE ]</div>
+            <div className="section-label">[ 05 / COMPETITIVE ARCHITECTURE ]</div>
             <h2>Why user-space Rust beats CLI chaos proxies &amp; SDK dashboards</h2>
             <div className="table-wrap">
               <table>
@@ -394,12 +413,12 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
 
           {/* Pricing */}
           <section id="pricing" className="section">
-            <div className="section-label">[ 05 / PERPETUAL LICENSING ]</div>
+            <div className="section-label">[ 06 / PERPETUAL LICENSING ]</div>
             <h2>Launch Pro is $19 one-time. Own it forever.</h2>
             <p className="muted">
               {proCheckoutUrl
                 ? "Early-bird launch price ($19 once, later $29 Standard). Checkout hosted by Dodo Payments."
-                : "Early-bird launch price ($19 once, later $29 Standard). Online checkout will go live shortly."}
+                : "Currently in Public Beta — download v0.1.6 free today. Online checkout for Launch Pro ($19 once) opens after beta."}
             </p>
 
             <div className="pricing-grid">
@@ -411,23 +430,22 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
                   <li><Check size={14} /> HTTP/1.1 custom routes (up to 3 live nodes)</li>
                   <li><Check size={14} /> 1 active chaos rule at a time</li>
                 </ul>
-                <a
-                  className="btn-outline full"
-                  href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Download Free
+                <a className="btn-outline full" href={os.url} rel="noreferrer">
+                  {os.label} ({os.ext})
                 </a>
               </div>
 
               <div className="price-card featured">
-                <span className="price-badge">RECOMMENDED</span>
+                <span className="price-badge">{proCheckoutUrl ? "RECOMMENDED" : "PRE-LAUNCH"}</span>
                 <span className="tier">LAUNCH PRO // 3 DEVICES</span>
                 <div className="amount">
                   $19 <span>one-time</span>
                 </div>
-                <div className="price-anchor">Later $29 Standard · No subscription</div>
+                <div className="price-anchor">
+                  {proCheckoutUrl
+                    ? "Later $29 Standard · No subscription"
+                    : "Coming soon · Free to try during Beta"}
+                </div>
                 <ul>
                   <li><Check size={14} /> PostgreSQL, Redis, WebSocket &amp; raw TCP routes</li>
                   <li><Check size={14} /> Unlimited live nodes &amp; simultaneous chaos rules</li>
@@ -438,13 +456,8 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
                     Get Launch Pro · $19
                   </a>
                 ) : (
-                  <a
-                    className="btn-cyan full"
-                    href="https://github.com/shreyaspande2003/localmesh-releases/releases/latest"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Download v0.1.x Free While Beta
+                  <a className="btn-cyan full" href={os.url} rel="noreferrer">
+                    Download Beta Free ({os.ext})
                   </a>
                 )}
               </div>
@@ -461,7 +474,7 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
                   <li><Check size={14} /> Priority bug triage &amp; feature input</li>
                 </ul>
                 <button className="btn-outline full" disabled={!proCheckoutUrl}>
-                  {proCheckoutUrl ? "Buy Team Pack · $99" : "Team Checkout Coming Soon"}
+                  {proCheckoutUrl ? "Buy Team Pack · $99" : "Opens After Public Beta"}
                 </button>
               </div>
             </div>
@@ -469,7 +482,7 @@ postgres-1  | FATAL: remaining connection slots are reserved`}</pre>
 
           {/* FAQ Accordion */}
           <section className="section">
-            <div className="section-label">[ 06 / FAQ ]</div>
+            <div className="section-label">[ 07 / FAQ ]</div>
             <h2>Common engineering questions</h2>
             <div className="faq-list">
               {FAQS.map((item, idx) => {
