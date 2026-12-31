@@ -162,6 +162,14 @@ export interface DiscoveredComposeService {
   inferred_protocol: ProtocolKind;
 }
 
+export interface DiscoveredLocalPort {
+  port: number;
+  addr: string;
+  label: string;
+  inferred_protocol: ProtocolKind;
+  pid: number | null;
+}
+
 interface MeshState {
   mode: "demo" | "live";
   nodes: NodeSnapshot[];
@@ -184,6 +192,7 @@ interface MeshState {
   removeRoute: (routeId: string) => Promise<void>;
   startLocalSandbox: () => Promise<void>;
   loadRuntimes: () => Promise<void>;
+  discoverLocalPorts: () => Promise<DiscoveredLocalPort[]>;
   inspectComposeYaml: (yaml: string) => Promise<DiscoveredComposeService[]>;
   loadLicense: () => Promise<void>;
   activateLicense: (key: string) => Promise<void>;
@@ -316,6 +325,18 @@ export const useMeshStore = create<MeshState>((set, get) => ({
     }
     if (cur) out.push(cur);
     return out;
+  },
+
+  discoverLocalPorts: async () => {
+    if (isTauriRuntime()) {
+      return await tauriInvoke<DiscoveredLocalPort[]>("discover_local_ports");
+    }
+    return [
+      { port: 3000, addr: "127.0.0.1:3000", label: "web-dev-3000", inferred_protocol: "http1", pid: 4102 },
+      { port: 8080, addr: "127.0.0.1:8080", label: "api-8080", inferred_protocol: "http1", pid: 4188 },
+      { port: 5432, addr: "127.0.0.1:5432", label: "postgres-5432", inferred_protocol: "postgres", pid: 5012 },
+      { port: 6379, addr: "127.0.0.1:6379", label: "redis-6379", inferred_protocol: "redis", pid: 5044 },
+    ];
   },
 
   loadLicense: async () => {

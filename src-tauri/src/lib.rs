@@ -7,7 +7,8 @@ use localmesh_core::{
     ProxyRouteConfig, TelemetryBuffer, TopologySnapshot,
 };
 use localmesh_docker::{
-    candidate_runtime_endpoints, parse_compose_services, DiscoveredComposeService, RuntimeEndpoint,
+    candidate_runtime_endpoints, parse_compose_services, scan_local_ports,
+    DiscoveredComposeService, DiscoveredLocalPort, RuntimeEndpoint,
 };
 use localmesh_proxy::ProxyManager;
 use serde::{Deserialize, Serialize};
@@ -157,6 +158,11 @@ async fn get_snapshot(state: State<'_, AppState>) -> Result<TopologySnapshot, St
 #[tauri::command]
 fn list_runtime_endpoints() -> Vec<RuntimeEndpoint> {
     candidate_runtime_endpoints()
+}
+
+#[tauri::command]
+fn discover_local_ports() -> Vec<DiscoveredLocalPort> {
+    scan_local_ports()
 }
 
 #[tauri::command]
@@ -403,6 +409,7 @@ pub fn run() {
             update_chaos,
             get_snapshot,
             list_runtime_endpoints,
+            discover_local_ports,
             inspect_compose_yaml,
             get_license_status,
             activate_license,

@@ -139,12 +139,12 @@ function parsePath(pathname: string): RouteView {
   return { kind: "home" };
 }
 
-const RELEASE_BASE = "https://github.com/shreyaspande2003/localmesh-releases/releases/download/v0.1.6";
+const RELEASE_BASE = "https://github.com/shreyaspande2003/localmesh-releases/releases/download/v0.1.7";
 const RELEASES_LATEST = "https://github.com/shreyaspande2003/localmesh-releases/releases/latest";
-const DL_WIN = `${RELEASE_BASE}/LocalMesh_0.1.3_x64-setup.exe`;
-const DL_MAC_ARM = `${RELEASE_BASE}/LocalMesh_0.1.3_aarch64.dmg`;
-const DL_MAC_INTEL = `${RELEASE_BASE}/LocalMesh_0.1.3_x64.dmg`;
-const DL_LINUX = `${RELEASE_BASE}/LocalMesh_0.1.3_amd64.AppImage`;
+const DL_WIN = `${RELEASE_BASE}/LocalMesh_0.1.7_x64-setup.exe`;
+const DL_MAC_ARM = `${RELEASE_BASE}/LocalMesh_0.1.7_aarch64.dmg`;
+const DL_MAC_INTEL = `${RELEASE_BASE}/LocalMesh_0.1.7_x64.dmg`;
+const DL_LINUX = `${RELEASE_BASE}/LocalMesh_0.1.7_amd64.AppImage`;
 
 function detectOsLabel(): { label: string; ext: string; url: string } {
   if (typeof navigator === "undefined") {
@@ -207,13 +207,13 @@ export const App: React.FC = () => {
         <main>
           <section id="probe" className="hero-split">
             <div className="hero-copy">
-              <div className="beta-pill">PUBLIC BETA · v0.1.6 · FREE WHILE IN PRE-LAUNCH</div>
+              <div className="beta-pill">v0.1.7 · 1-CLICK PORT DISCOVERY · ZERO TELEMETRY</div>
               <div className="spec-tag">WIRE-LEVEL TOPOLOGY · ZERO OPENTELEMETRY SDK · NO EBPF</div>
               <h1>Inspect PostgreSQL, Redis, and HTTP traffic on local proxy routes.</h1>
               <p className="sub">
-                A Rust &amp; Tauri desktop instrument for macOS, Windows, and Linux. Route local
-                clients or Compose ports through LocalMesh to read decoded wire frames and inject
-                latency, jitter, drops, bandwidth limits, or TCP resets in one click.
+                A Rust &amp; Tauri desktop instrument for macOS, Windows, and Linux. Auto-scan
+                active local ports or Compose files to read decoded wire frames and inject latency,
+                jitter, drops, bandwidth limits, or TCP resets in one click.
               </p>
 
               <div className="hero-ctas">

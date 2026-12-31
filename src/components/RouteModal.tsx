@@ -1,11 +1,12 @@
-import React, { useState } from "react";
-import { FileCode2, Upload, X } from "lucide-react";
-import type { DiscoveredComposeService } from "../stores/useMeshStore";
+import React, { useEffect, useState } from "react";
+import { FileCode2, Radar, RefreshCw, Upload, X } from "lucide-react";
+import type { DiscoveredComposeService, DiscoveredLocalPort } from "../stores/useMeshStore";
 import type { ProtocolKind, ProxyRouteConfig } from "../types/mesh";
 
 interface Props {
   onClose: () => void;
   onAddRoute: (route: Omit<ProxyRouteConfig, "chaos">) => Promise<void>;
+  onDiscoverPorts: () => Promise<DiscoveredLocalPort[]>;
   onInspectCompose: (yaml: string) => Promise<DiscoveredComposeService[]>;
   isPro: boolean;
   onUpgrade: () => void;
@@ -25,8 +26,16 @@ const SAMPLE_COMPOSE = `services:
     ports:
       - "6379:6379"`;
 
-export const RouteModal: React.FC<Props> = ({ onClose, onAddRoute, onInspectCompose, isPro, onUpgrade }) => {
-  const [tab, setTab] = useState<"compose" | "manual">("compose");
+export const RouteModal: React.FC<Props> = ({
+  onClose,
+  onAddRoute,
+  onDiscoverPorts,
+  onInspectCompose,
+  isPro,
+  onUpgrade,
+}) => {
+  const [tab, setTab] = useState<"ports" | "compose" | "manual">("ports");
+  const [localPorts, setLocalPorts] = useState<DiscoveredLocalPort[]>([]);
   const [composeYaml, setComposeYaml] = useState(SAMPLE_COMPOSE);
   const [discovered, setDiscovered] = useState<DiscoveredComposeService[]>([]);
   const [sourceLabel, setSourceLabel] = useState("worker");
@@ -36,6 +45,23 @@ export const RouteModal: React.FC<Props> = ({ onClose, onAddRoute, onInspectComp
   const [protocol, setProtocol] = useState<ProtocolKind>("http1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const refreshLocalPorts = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setLocalPorts(await onDiscoverPorts());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    void refreshLocalPorts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const scanCompose = async (yaml: string) => {
     setBusy(true);
@@ -91,23 +117,23 @@ export const RouteModal: React.FC<Props> = ({ onClose, onAddRoute, onInspectComp
     await scanCompose(composeYaml);
   };
 
-  const handleAttachService = async (svc: DiscoveredComposeService) => {
-    const published = svc.ports.map(publishedHostPort).find(Boolean);
-    if (!published) {
-      setError(`${svc.name} has no supported published host port. Add a ports mapping such as "5432:5432", then scan again.`);
-      return;
-    }
-    const listenPort = published.port <= 55535 ? published.port + 10000 : published.port - 10000;
+  const attachUpstream = async (
+    targetName: string,
+    host: string,
+    port: number,
+    proto: ProtocolKind
+  ) => {
+    const listenPort = port <= 55535 ? port + 10000 : port - 10000;
     setBusy(true);
     setError(null);
     try {
       await onAddRoute({
-        id: `app->${svc.name}`,
+        id: `app->${targetName}`,
         source_label: "app",
-        target_label: svc.name,
+        target_label: targetName,
         listen_addr: `127.0.0.1:${listenPort}`,
-        upstream_addr: `${published.host.includes(":") ? `[${published.host}]` : published.host}:${published.port}`,
-        protocol: svc.inferred_protocol,
+        upstream_addr: `${host.includes(":") ? `[${host}]` : host}:${port}`,
+        protocol: proto,
       });
       onClose();
     } catch (cause) {
@@ -115,6 +141,15 @@ export const RouteModal: React.FC<Props> = ({ onClose, onAddRoute, onInspectComp
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleAttachService = async (svc: DiscoveredComposeService) => {
+    const published = svc.ports.map(publishedHostPort).find(Boolean);
+    if (!published) {
+      setError(`${svc.name} has no supported published host port. Add a ports mapping such as "5432:5432", then scan again.`);
+      return;
+    }
+    await attachUpstream(svc.name, published.host, published.port, svc.inferred_protocol);
   };
 
   const submitManual = async (e: React.FormEvent) => {
@@ -151,6 +186,13 @@ export const RouteModal: React.FC<Props> = ({ onClose, onAddRoute, onInspectComp
         <div className="modal-tabs">
           <button
             type="button"
+            className={tab === "ports" ? "active" : ""}
+            onClick={() => setTab("ports")}
+          >
+            <Radar size={13} /> Active Local Ports
+          </button>
+          <button
+            type="button"
             className={tab === "compose" ? "active" : ""}
             onClick={() => setTab("compose")}
           >
@@ -165,7 +207,71 @@ export const RouteModal: React.FC<Props> = ({ onClose, onAddRoute, onInspectComp
           </button>
         </div>
 
-        {tab === "compose" ? (
+        {tab === "ports" ? (
+          <div className="modal-form">
+            <div className="compose-bar">
+              <span className="modal-hint">
+                Auto-detected listening TCP services on this machine. Click Proxy Route to attach in 1 click.
+              </span>
+              <button type="button" className="btn-ghost" onClick={() => void refreshLocalPorts()} disabled={busy}>
+                <RefreshCw size={12} /> {busy ? "SCANNING…" : "Rescan"}
+              </button>
+            </div>
+
+            {error && (
+              <div className="error-banner" role="alert">
+                <span>{error}</span>
+                {!isPro && /pro/i.test(error) && (
+                  <button type="button" className="btn-ghost" onClick={onUpgrade}>View Pro</button>
+                )}
+              </div>
+            )}
+
+            <div className="discovered-list">
+              <span className="eyebrow">LISTENING PORTS ({localPorts.length})</span>
+              {localPorts.length === 0 ? (
+                <p className="modal-hint">
+                  No local dev servers detected on ports &lt; 49152. Start your app/DB or switch to Load compose.yaml.
+                </p>
+              ) : (
+                localPorts.map((item) => {
+                  const locked = !isPro && item.inferred_protocol !== "http1";
+                  const listenPort = item.port <= 55535 ? item.port + 10000 : item.port - 10000;
+                  return (
+                    <div key={item.port} className="discovered-row">
+                      <div>
+                        <strong>{item.label}</strong>{" "}
+                        <code>[{item.inferred_protocol.toUpperCase()}]</code>
+                        <small>
+                          {" "}
+                          :{listenPort} → {item.addr}
+                          {item.pid ? ` · pid ${item.pid}` : ""}
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        className="attach-btn"
+                        onClick={() =>
+                          void attachUpstream(item.label, "127.0.0.1", item.port, item.inferred_protocol)
+                        }
+                        disabled={busy || locked}
+                        title={locked ? "PostgreSQL and Redis routes require Pro" : undefined}
+                      >
+                        {locked ? "PRO REQUIRED" : "Proxy Route"}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="modal-actions">
+              <button type="button" className="btn-ghost" onClick={onClose}>
+                Close
+              </button>
+            </div>
+          </div>
+        ) : tab === "compose" ? (
           <div className="modal-form">
             <div className="compose-bar">
               <label className="file-pick">

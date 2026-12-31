@@ -38,6 +38,7 @@ export const App: React.FC = () => {
     addRoute,
     removeRoute,
     startLocalSandbox,
+    discoverLocalPorts,
     inspectComposeYaml,
     loadLicense,
     activateLicense,
@@ -244,6 +245,7 @@ export const App: React.FC = () => {
         <RouteModal
           onClose={() => setShowRouteModal(false)}
           onAddRoute={addRoute}
+          onDiscoverPorts={discoverLocalPorts}
           onInspectCompose={inspectComposeYaml}
           isPro={license.tier === "pro"}
           onUpgrade={() => setShowLicenseModal(true)}
